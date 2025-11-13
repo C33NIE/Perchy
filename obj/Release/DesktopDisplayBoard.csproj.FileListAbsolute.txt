@@ -1,0 +1,16 @@
+C:\Users\YASEEN RAJA\source\repos\DesktopDisplayBoard\bin\Release\DesktopDisplayBoard.exe.config
+C:\Users\YASEEN RAJA\source\repos\DesktopDisplayBoard\bin\Release\DesktopDisplayBoard.exe
+C:\Users\YASEEN RAJA\source\repos\DesktopDisplayBoard\bin\Release\DesktopDisplayBoard.pdb
+C:\Users\YASEEN RAJA\source\repos\DesktopDisplayBoard\obj\Release\DesktopDisplayBoard.csproj.AssemblyReference.cache
+C:\Users\YASEEN RAJA\source\repos\DesktopDisplayBoard\obj\Release\MainWindow.g.cs
+C:\Users\YASEEN RAJA\source\repos\DesktopDisplayBoard\obj\Release\App.g.cs
+C:\Users\YASEEN RAJA\source\repos\DesktopDisplayBoard\obj\Release\GeneratedInternalTypeHelper.g.cs
+C:\Users\YASEEN RAJA\source\repos\DesktopDisplayBoard\obj\Release\DesktopDisplayBoard_MarkupCompile.cache
+C:\Users\YASEEN RAJA\source\repos\DesktopDisplayBoard\obj\Release\DesktopDisplayBoard_MarkupCompile.lref
+C:\Users\YASEEN RAJA\source\repos\DesktopDisplayBoard\obj\Release\MainWindow.baml
+C:\Users\YASEEN RAJA\source\repos\DesktopDisplayBoard\obj\Release\DesktopDisplayBoard.g.resources
+C:\Users\YASEEN RAJA\source\repos\DesktopDisplayBoard\obj\Release\DesktopDisplayBoard.Properties.Resources.resources
+C:\Users\YASEEN RAJA\source\repos\DesktopDisplayBoard\obj\Release\DesktopDisplayBoard.csproj.GenerateResource.cache
+C:\Users\YASEEN RAJA\source\repos\DesktopDisplayBoard\obj\Release\DesktopDisplayBoard.csproj.CoreCompileInputs.cache
+C:\Users\YASEEN RAJA\source\repos\DesktopDisplayBoard\obj\Release\DesktopDisplayBoard.exe
+C:\Users\YASEEN RAJA\source\repos\DesktopDisplayBoard\obj\Release\DesktopDisplayBoard.pdb
