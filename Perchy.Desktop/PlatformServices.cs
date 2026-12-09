@@ -1,6 +1,8 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Threading;
 
 namespace Perchy
 {
@@ -22,7 +24,7 @@ namespace Perchy
             }
         }
 
-        public static string ShortcutText => IsMac ? "⌘N" : "Ctrl+N";
+        public static string ShortcutText => IsMac ? "⌘N" : "Ctrl+Alt+N";
         public static string StartupText => IsMac ? "Open when you log in" : "Open when Windows starts";
         public static string TrayText => IsMac ? "menu bar" : "tray";
         public static string MachineText => IsMac ? "Mac" : "PC";
@@ -145,6 +147,33 @@ namespace Perchy
                     : "";
             }
             catch { return ""; }
+        }
+    
+        // ── Windows: Ctrl+Alt+N from any app ───────────────────────────
+
+        [DllImport("user32.dll")] private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint modifiers, uint vk);
+        [DllImport("user32.dll")] private static extern int GetMessage(out NativeMsg msg, IntPtr hWnd, uint min, uint max);
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NativeMsg { public IntPtr hwnd; public uint message; public IntPtr wParam, lParam; public uint time; public int x, y; }
+
+        /// <summary>Registers Ctrl+Alt+N on Windows; returns false if another app already uses it.</summary>
+        public static bool StartGlobalHotkey(Action onPressed)
+        {
+            if (!OperatingSystem.IsWindows()) return false;
+            bool ok = false;
+            using var ready = new ManualResetEventSlim();
+            var thread = new Thread(() =>
+            {
+                const uint MOD_ALT = 1, MOD_CONTROL = 2, MOD_NOREPEAT = 0x4000, WM_HOTKEY = 0x0312;
+                ok = RegisterHotKey(IntPtr.Zero, 1, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'N');
+                ready.Set();
+                if (!ok) return;
+                while (GetMessage(out var msg, IntPtr.Zero, 0, 0) > 0)
+                    if (msg.message == WM_HOTKEY) Avalonia.Threading.Dispatcher.UIThread.Post(onPressed);
+            }) { IsBackground = true, Name = "Perchy hotkey" };
+            thread.Start();
+            ready.Wait(2000);
+            return ok;
         }
     }
 }

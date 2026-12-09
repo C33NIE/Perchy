@@ -25,16 +25,64 @@ namespace Perchy
         public ObservableCollection<TaskItem> CurrentTasks { get; } = new ObservableCollection<TaskItem>();
         public ObservableCollection<TaskItem> CompletedTasks { get; } = new ObservableCollection<TaskItem>();
         public ObservableCollection<Assignment> SentItems { get; } = new ObservableCollection<Assignment>();
+
+        // The three board columns. CurrentTasks/CompletedTasks stay the saved lists;
+        // these are views of them kept in the same order by SyncColumns().
+        public ObservableCollection<TaskItem> TodoTasks { get; } = new ObservableCollection<TaskItem>();
+        public ObservableCollection<TaskItem> DoingTasks { get; } = new ObservableCollection<TaskItem>();
+        public ObservableCollection<Assignment> SentWaiting { get; } = new ObservableCollection<Assignment>();
+        public ObservableCollection<Assignment> SentDoing { get; } = new ObservableCollection<Assignment>();
+        public ObservableCollection<Assignment> SentDone { get; } = new ObservableCollection<Assignment>();
+
+        /// <summary>Which column is shown when the window is too narrow for all three (0 to do, 1 doing, 2 done).</summary>
+        public int NarrowColumn;
+        public bool IsWide = true;
         public ObservableCollection<TeamMember> Members { get; } = new ObservableCollection<TeamMember>();
         public ObservableCollection<FoundTeam> FoundTeams { get; } = new ObservableCollection<FoundTeam>();
         public List<ThemeChoice> ThemeChoices { get; private set; } = new List<ThemeChoice>();
 
         public BoardState()
         {
-            CurrentTasks.CollectionChanged += (s, e) => Refresh();
+            CurrentTasks.CollectionChanged += (s, e) => { Watch(e); SyncColumns(); };
             CompletedTasks.CollectionChanged += (s, e) => Refresh();
-            SentItems.CollectionChanged += (s, e) => Refresh();
+            SentItems.CollectionChanged += (s, e) => SyncColumns();
             FoundTeams.CollectionChanged += (s, e) => Refresh();
+        }
+
+        private void Watch(System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+        {
+            if (e.OldItems != null) foreach (TaskItem t in e.OldItems) t.PropertyChanged -= TaskChanged;
+            if (e.NewItems != null) foreach (TaskItem t in e.NewItems) { t.PropertyChanged -= TaskChanged; t.PropertyChanged += TaskChanged; }
+            if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Reset)
+                foreach (var t in CurrentTasks) { t.PropertyChanged -= TaskChanged; t.PropertyChanged += TaskChanged; }
+        }
+
+        private void TaskChanged(object sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(TaskItem.IsDoing)) SyncColumns();
+        }
+
+        /// <summary>Makes the column lists match the saved lists, moving as few cards as possible.</summary>
+        public void SyncColumns()
+        {
+            Match(TodoTasks, CurrentTasks.Where(t => !t.IsDoing).ToList());
+            Match(DoingTasks, CurrentTasks.Where(t => t.IsDoing).ToList());
+            Match(SentWaiting, SentItems.Where(a => a.IsOpen && !a.Started).ToList());
+            Match(SentDoing, SentItems.Where(a => a.IsStarted).ToList());
+            Match(SentDone, SentItems.Where(a => !a.IsOpen).ToList());
+            Refresh();
+        }
+
+        private static void Match<T>(ObservableCollection<T> view, IList<T> target)
+        {
+            for (int i = 0; i < target.Count; i++)
+            {
+                var item = target[i];
+                if (i < view.Count && Equals(view[i], item)) continue;
+                int at = view.IndexOf(item);
+                if (at >= 0) view.Move(at, i); else view.Insert(i, item);
+            }
+            while (view.Count > target.Count) view.RemoveAt(view.Count - 1);
         }
 
         public static string FirstName(string name)
@@ -62,6 +110,33 @@ namespace Perchy
             ? "All done!" : $"{CompletedTasks.Count} of {CurrentTasks.Count + CompletedTasks.Count} done";
         public string CompletedHeader => "Completed  " + CompletedTasks.Count;
 
+        public int TodoCount => IsMineTab ? TodoTasks.Count : SentWaiting.Count;
+        public int DoingCount => IsMineTab ? DoingTasks.Count : SentDoing.Count;
+        public int DoneCount => IsMineTab ? CompletedTasks.Count : SentDone.Count;
+        public string TodoTitle => IsMineTab ? "To do" : "Waiting";
+        public string DoingTitle => IsMineTab ? "Doing" : "Working on it";
+        public string DoneTitle => "Done";
+        public bool TodoEmpty => TodoCount == 0;
+        public bool DoingEmpty => DoingCount == 0;
+        public bool DoneEmpty => DoneCount == 0;
+        public string TodoEmptyText => IsMineTab
+            ? (HasAnyTasks ? "All clear. Nice work!" : "Type a task above and press Enter.")
+            : "Tasks you send appear here.";
+        public string DoingEmptyText => IsMineTab ? "Drag a task here when you start it." : "Nobody has started one yet.";
+        public string DoneEmptyText => IsMineTab ? "Tick a task to finish it." : "Finished tasks show up here.";
+        public bool CanClearDone => IsMineTab && CompletedTasks.Count > 0;
+
+        public bool ShowTodoColumn => IsWide || NarrowColumn == 0;
+        public bool ShowDoingColumn => IsWide || NarrowColumn == 1;
+        public bool ShowDoneColumn => IsWide || NarrowColumn == 2;
+        public bool IsNarrow => !IsWide;
+        public bool NarrowTodo => NarrowColumn == 0;
+        public bool NarrowDoing => NarrowColumn == 1;
+        public bool NarrowDone => NarrowColumn == 2;
+        public string NarrowTodoText => $"{TodoTitle}  {TodoCount}";
+        public string NarrowDoingText => $"{DoingTitle}  {DoingCount}";
+        public string NarrowDoneText => $"{DoneTitle}  {DoneCount}";
+
         public string EmptyTitle => HasCompletedTasks ? "All clear — nice work!" : "Nothing on your list";
         public string EmptySubtitle => HasCompletedTasks
             ? "Everything's ticked off. Add something new above whenever you're ready."
@@ -87,13 +162,13 @@ namespace Perchy
 
         public bool IsSentTab => SentTabSelected && IsManager;
         public bool IsMineTab => !IsSentTab;
-        public string MineTabText => "My tasks" + (CurrentTasks.Count > 0 ? "  " + CurrentTasks.Count : "");
+        public string MineTabText => "My board";
         public string SentTabText
         {
             get
             {
                 int open = SentItems.Count(a => a.Status == AssignmentStatus.Sent);
-                return "Assigned by me" + (open > 0 ? "  " + open : "");
+                return "Sent to team" + (open > 0 ? "  " + open : "");
             }
         }
         public bool HasSentItems => SentItems.Count > 0;

@@ -74,6 +74,8 @@ namespace DesktopDisplayBoard.Models
         public AssignmentStatus Status { get; set; } = AssignmentStatus.Sent;
         public bool Cancelled { get; set; }
         public bool Seen { get; set; }
+        /// <summary>The person moved it to "Doing". (Older versions ignore this.)</summary>
+        public bool Started { get; set; }
 
         public DateTime CreatedAt { get; set; } = DateTime.Now;
         /// <summary>Changed by the sender when they edit the task.</summary>
@@ -87,6 +89,7 @@ namespace DesktopDisplayBoard.Models
         [XmlIgnore] public bool IsDeclined => Status == AssignmentStatus.Declined;
         [XmlIgnore] public bool IsOpen => Status == AssignmentStatus.Sent;
         [XmlIgnore] public bool IsSeen => Status == AssignmentStatus.Sent && Seen;
+        [XmlIgnore] public bool IsStarted => Status == AssignmentStatus.Sent && Started;
         [XmlIgnore] public bool IsOverdue => DueStatus == "Overdue";
         [XmlIgnore] public bool IsDueToday => DueStatus == "Today";
 
@@ -100,7 +103,7 @@ namespace DesktopDisplayBoard.Models
                     case AssignmentStatus.Done:
                         return "Done" + (CompletedAt.HasValue ? " · " + TeamMember.Ago(CompletedAt.Value) : "");
                     case AssignmentStatus.Declined: return "Declined";
-                    default: return Seen ? "In progress" : "Delivered";
+                    default: return Started ? "Working on it" : Seen ? "Seen" : "Delivered";
                 }
             }
         }

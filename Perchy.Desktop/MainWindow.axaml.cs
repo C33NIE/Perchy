@@ -58,7 +58,6 @@ namespace Perchy
         private bool _undoWasCompleted;
         private int _undoIndex;
         private Action _confirmAction;
-        private TaskItem _cardDownTask;
 
         public bool IsTopmostSetting => Settings.Topmost;
 
@@ -73,6 +72,13 @@ namespace Perchy
             if (string.IsNullOrEmpty(Settings.UserId)) Settings.UserId = Guid.NewGuid().ToString("N");
             Settings.KnownAssignmentIds ??= new List<string>();
             Settings.HiddenSentIds ??= new List<string>();
+            if (Settings.BoardVersion < 2)
+            {
+                // 2.2 turned the list into a board with columns: give older windows room for them once
+                if (Settings.Width < 600) { Settings.Width = 760; Settings.Left = double.NaN; Settings.Top = double.NaN; }
+                Settings.Height = Math.Max(Settings.Height, 500);
+                Settings.BoardVersion = 2;
+            }
 
             ThemeManager.Apply(Settings.Theme);
             _s.BuildThemeChoices();
@@ -106,7 +112,8 @@ namespace Perchy
             QuickAddBox.GotFocus += (s, e) => QuickAddFocusChanged();
             QuickAddBox.LostFocus += (s, e) => QuickAddFocusChanged();
             QuickAddBox.TextChanged += (s, e) => UpdateQuickOptions();
-            _s.Refresh();
+            Root.SizeChanged += (s, e) => UpdateBoardLayout();
+            _s.SyncColumns();
         }
 
         private async void OnOpened(object sender, EventArgs e)
@@ -142,8 +149,8 @@ namespace Perchy
             await Task.Delay(2500);
             try
             {
-                var size = new PixelSize((int)(Bounds.Width * 2), (int)(Bounds.Height * 2));
-                using var rtb = new RenderTargetBitmap(size, new Vector(192, 192));
+                var size = new PixelSize((int)Bounds.Width, (int)Bounds.Height);
+                using var rtb = new RenderTargetBitmap(size, new Vector(96, 96));
                 rtb.Render(this);
                 rtb.Save(path);
                 File.WriteAllText(path + ".txt", $"ok {Bounds.Width}x{Bounds.Height} theme={ThemeManager.Current?.Name} os={Environment.OSVersion}");
@@ -154,7 +161,7 @@ namespace Perchy
 
         private void PlaceWindow()
         {
-            Width = Clamp(Settings.Width, MinWidth, 900);
+            Width = Clamp(Settings.Width, MinWidth, 1800);
             Height = Clamp(Settings.Height, MinHeight, 1400);
             var screen = Screens?.Primary;
             if (screen == null) return;
@@ -441,9 +448,10 @@ namespace Perchy
             else
             {
                 ShowMineTab();
+                ShowColumn(0);
                 _s.CurrentTasks.Insert(0, new TaskItem { Title = text, DueDate = due, IsImportant = important });
                 SaveTasks();
-                TaskScroll.Offset = new Vector(0, 0);
+                TodoScroll.Offset = new Vector(0, 0);
             }
             QuickAddBox.Text = "";
             ResetQuickOptions();
@@ -463,29 +471,15 @@ namespace Perchy
 
         private static TaskItem TaskOf(object sender) => (sender as Control)?.DataContext as TaskItem;
 
-        private void Card_PointerPressed(object sender, PointerPressedEventArgs e)
-        {
-            _cardDownTask = e.GetCurrentPoint(this).Properties.IsLeftButtonPressed ? TaskOf(sender) : null;
-        }
-
-        /// <summary>A plain click on a task opens it.</summary>
-        private void Card_PointerReleased(object sender, PointerReleasedEventArgs e)
-        {
-            var task = TaskOf(sender);
-            bool same = task != null && task == _cardDownTask && e.InitialPressMouseButton == MouseButton.Left;
-            _cardDownTask = null;
-            if (!same || _isDragging) return;
-            if (task.IsNew) { task.IsNew = false; SaveTasks(); }
-            OpenEditorForTask(task);
-            e.Handled = true;
-        }
-
         private void Card_ContextRequested(object sender, ContextRequestedEventArgs e)
         {
             var task = TaskOf(sender);
             if (task == null || !(sender is Control c)) return;
             var menu = new MenuFlyout();
             menu.Items.Add(MenuItemFor("Edit", () => OpenEditorForTask(task)));
+            if (task.IsDone || task.IsDoing) menu.Items.Add(MenuItemFor("Move to To do", () => MoveTask(task, 0, int.MaxValue)));
+            if (!task.IsDoing) menu.Items.Add(MenuItemFor("Move to Doing", () => MoveTask(task, 1, int.MaxValue)));
+            if (!task.IsDone) menu.Items.Add(MenuItemFor("Move to Done", () => CompleteTask(task, true)));
             menu.Items.Add(MenuItemFor(task.IsImportant ? "Not important" : "Mark important", () => { task.IsImportant = !task.IsImportant; SaveTasks(); }));
             menu.Items.Add(MenuItemFor(task.IsAssigned && !task.IsDone ? "Decline…" : "Delete", () => DeleteTask(task)));
             menu.ShowAt(c, true);
@@ -510,17 +504,7 @@ namespace Perchy
             task.IsDone = done;
             task.IsNew = false;
             task.CompletedAt = done ? DateTime.Now : (DateTime?)null;
-
-            if (task.IsAssigned && _s.Team != null)
-            {
-                string id = task.AssignmentId;
-                RunTeamWrite(t => t.UpdateAssignment(id, a =>
-                {
-                    a.Status = done ? AssignmentStatus.Done : AssignmentStatus.Sent;
-                    a.CompletedAt = done ? DateTime.Now : (DateTime?)null;
-                    a.Seen = true;
-                }));
-            }
+            WriteAssignmentState(task);
 
             DispatcherTimer.RunOnce(() =>
             {
@@ -533,8 +517,101 @@ namespace Perchy
 
         private void MoveToSection(TaskItem task)
         {
-            if (task.IsDone) { if (_s.CurrentTasks.Remove(task)) _s.CompletedTasks.Insert(0, task); }
+            if (task.IsDone) { if (_s.CurrentTasks.Remove(task)) { task.IsDoing = false; _s.CompletedTasks.Insert(0, task); } }
             else { if (_s.CompletedTasks.Remove(task)) _s.CurrentTasks.Add(task); }
+        }
+
+        /// <summary>Tells the person who sent the task which column it's in now.</summary>
+        private void WriteAssignmentState(TaskItem task)
+        {
+            if (!task.IsAssigned || _s.Team == null) return;
+            string id = task.AssignmentId;
+            bool done = task.IsDone, doing = task.IsDoing;
+            var at = task.CompletedAt;
+            RunTeamWrite(t => t.UpdateAssignment(id, a =>
+            {
+                a.Status = done ? AssignmentStatus.Done : AssignmentStatus.Sent;
+                a.CompletedAt = done ? at : null;
+                a.Started = done || doing;
+                a.Seen = true;
+            }));
+        }
+
+        /// <summary>Puts a task into a column (0 to do, 1 doing, 2 done) at a position in that column.</summary>
+        internal void MoveTask(TaskItem task, int column, int index)
+        {
+            bool wasDone = task.IsDone, wasDoing = task.IsDoing;
+            _s.CurrentTasks.Remove(task);
+            _s.CompletedTasks.Remove(task);
+            task.IsNew = false;
+
+            if (column == 2)
+            {
+                task.IsDoing = false;
+                task.IsDone = true;
+                if (!wasDone) task.CompletedAt = DateTime.Now;
+                _s.CompletedTasks.Insert(Math.Max(0, Math.Min(index, _s.CompletedTasks.Count)), task);
+                if (!wasDone)
+                {
+                    WriteAssignmentState(task);
+                    if (_s.CurrentTasks.Count == 0) ShowToast("Everything's done — great work!", "I.Star");
+                    else if (task.IsAssigned) ShowToast($"Nice! {BoardState.FirstName(task.AssignedByName)} will see it's done.", "I.Check");
+                }
+            }
+            else
+            {
+                bool doing = column == 1;
+                task.IsDone = false;
+                task.CompletedAt = null;
+                task.IsDoing = doing;
+                var peers = _s.CurrentTasks.Where(t => t.IsDoing == doing).ToList();
+                int at = index < peers.Count ? _s.CurrentTasks.IndexOf(peers[Math.Max(0, index)])
+                       : peers.Count > 0 ? _s.CurrentTasks.IndexOf(peers[peers.Count - 1]) + 1
+                       : doing ? _s.CurrentTasks.Count : 0;
+                _s.CurrentTasks.Insert(at, task);
+                if (wasDone || wasDoing != doing) WriteAssignmentState(task);
+                if (doing && !wasDoing && task.IsAssigned)
+                    ShowToast($"{BoardState.FirstName(task.AssignedByName)} will see you've started it.", "I.Check");
+            }
+            SaveTasks();
+        }
+
+        /// <summary>The → button on a card: To do → Doing → Done.</summary>
+        private void Advance_Click(object sender, RoutedEventArgs e)
+        {
+            var task = TaskOf(sender);
+            if (task == null) return;
+            if (task.IsDoing) CompleteTask(task, true);
+            else MoveTask(task, 1, int.MaxValue);
+        }
+
+        // ═══ board layout ═══════════════════════════════════════════════
+
+        private const double WideBoard = 600;
+
+        private void UpdateBoardLayout()
+        {
+            double w = Root.Bounds.Width;
+            bool wide = w <= 0 || w >= WideBoard;
+            string cols = wide ? "*,*,*" : string.Join(",", Enumerable.Range(0, 3).Select(i => i == _s.NarrowColumn ? "*" : "0"));
+            if (wide == _s.IsWide && BoardGrid.ColumnDefinitions.ToString() == cols) return;
+            _s.IsWide = wide;
+            BoardGrid.ColumnDefinitions = new ColumnDefinitions(cols);
+            _s.Refresh();
+        }
+
+        /// <summary>In the narrow (one column) view, switches to that column.</summary>
+        private void ShowColumn(int column)
+        {
+            if (_s.IsWide || _s.NarrowColumn == column) return;
+            _s.NarrowColumn = column;
+            _s.IsWide = true; // force a relayout
+            UpdateBoardLayout();
+        }
+
+        private void NarrowTab_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Control c && int.TryParse(c.Tag as string, out int col)) ShowColumn(col);
         }
 
         private void StarTask_Click(object sender, RoutedEventArgs e)
@@ -804,7 +881,7 @@ namespace Perchy
                     ShowMineTab();
                     _s.CurrentTasks.Insert(0, new TaskItem { Title = title, Notes = notes, HasTime = hasTime, DueDate = due, IsImportant = important });
                     SaveTasks();
-                    TaskScroll.Offset = new Vector(0, 0);
+                    ShowColumn(0); TodoScroll.Offset = new Vector(0, 0);
                 }
                 QuickAddBox.Text = "";
                 ResetQuickOptions();
@@ -1432,9 +1509,9 @@ namespace Perchy
             _s.Refresh();
             if (_s.CurrentTasks.Count == 0 && _s.CompletedTasks.Count == 0)
             {
-                _s.CurrentTasks.Add(new TaskItem { Title = "Tick the circle when you finish a task", DueDate = DateTime.Today });
+                _s.CurrentTasks.Add(new TaskItem { Title = "Drag a card to Doing when you start it", IsImportant = true });
                 _s.CurrentTasks.Add(new TaskItem { Title = "Click a task to add a date, time or notes" });
-                _s.CurrentTasks.Add(new TaskItem { Title = "Try a new look with the palette button up top", IsImportant = true });
+                _s.CurrentTasks.Add(new TaskItem { Title = "Tick the circle when you finish a task", DueDate = DateTime.Today, IsDoing = true });
                 SaveTasks();
             }
             if (focusQuickAdd) FocusLater(QuickAddBox);
@@ -1514,93 +1591,143 @@ namespace Perchy
             Toast.Opacity = 0;
         }
 
-        // ═══ drag to reorder ════════════════════════════════════════════
+        // ═══ drag cards within and between columns ═══════════════════
 
-        private TaskItem _draggedTask;
-        private Point _dragStart;
-        private bool _isDragging;
+        private TaskItem _pressTask;
         private Control _sourceCard;
-        private Border _insertionLine;
-        private TaskItem _dropTarget;
-        private bool _insertBefore;
+        private Point _pressPoint, _grabOffset;
+        private bool _isDragging;
+        private Border _ghost, _insertionLine, _dropColumnBorder;
+        private int _dropColumn = -1, _dropIndex;
 
         private static bool IsCard(Visual v) => v is Border b && (b.Tag as string) == "card" && b.DataContext is TaskItem;
 
-        private static Control FindCard(Visual v)
-        {
-            for (var el = v; el != null; el = el.GetVisualParent())
-                if (IsCard(el)) return (Control)el;
-            return null;
-        }
+        private Border[] Columns => new[] { TodoColumn, DoingColumn, DoneColumn };
+        private ItemsControl ListFor(int col) => col == 0 ? TodoList : col == 1 ? DoingList : DoneList;
+        private ScrollViewer ScrollFor(int col) => col == 0 ? TodoScroll : col == 1 ? DoingScroll : DoneScroll;
+        private IList<TaskItem> ItemsFor(int col) => col == 0 ? _s.TodoTasks : col == 1 ? _s.DoingTasks : (IList<TaskItem>)_s.CompletedTasks;
 
-        private void Grip_PointerPressed(object sender, PointerPressedEventArgs e)
+        private void Card_PointerPressed(object sender, PointerPressedEventArgs e)
         {
+            _pressTask = null;
             if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-            _dragStart = e.GetPosition(this);
-            _draggedTask = TaskOf(sender);
-            _sourceCard = FindCard(sender as Visual);
-            e.Pointer.Capture(sender as IInputElement);
-            e.Handled = true;
+            _pressTask = TaskOf(sender);
+            _sourceCard = sender as Control;
+            _pressPoint = e.GetPosition(this);
+            e.Pointer.Capture(_sourceCard);
         }
 
-        private void Grip_PointerMoved(object sender, PointerEventArgs e)
+        private void Card_PointerMoved(object sender, PointerEventArgs e)
         {
-            if (_draggedTask == null) return;
+            if (_pressTask == null || sender != _sourceCard) return;
             var pos = e.GetPosition(this);
             if (!_isDragging)
             {
-                if (Math.Abs(pos.X - _dragStart.X) < 4 && Math.Abs(pos.Y - _dragStart.Y) < 4) return;
-                _isDragging = true;
-                if (_sourceCard != null) _sourceCard.Opacity = 0.35;
+                if (Math.Abs(pos.X - _pressPoint.X) < 5 && Math.Abs(pos.Y - _pressPoint.Y) < 5) return;
+                StartDrag(e);
             }
-
-            var sp = e.GetPosition(TaskScroll);
-            if (sp.Y < 24) TaskScroll.Offset = new Vector(0, Math.Max(0, TaskScroll.Offset.Y - 8));
-            else if (sp.Y > TaskScroll.Bounds.Height - 24) TaskScroll.Offset = new Vector(0, TaskScroll.Offset.Y + 8);
-
-            Control target = null;
-            if (sp.Y >= 0 && sp.Y <= TaskScroll.Bounds.Height)
-            {
-                foreach (var hit in TaskScroll.GetVisualsAt(sp))
-                {
-                    var card = FindCard(hit);
-                    if (card != null && card.DataContext != _draggedTask) { target = card; break; }
-                }
-            }
-            if (target?.DataContext is TaskItem t && t.IsDone == _draggedTask.IsDone)
-            {
-                _insertBefore = e.GetPosition(target).Y < target.Bounds.Height / 2;
-                _dropTarget = t;
-                ShowInsertionLine(target, _insertBefore);
-            }
-            else
-            {
-                _dropTarget = null;
-                HideInsertionLine();
-            }
+            var op = e.GetPosition(DragOverlay);
+            Canvas.SetLeft(_ghost, op.X - _grabOffset.X);
+            Canvas.SetTop(_ghost, op.Y - _grabOffset.Y);
+            UpdateDropTarget(op);
         }
 
-        private void Grip_PointerReleased(object sender, PointerReleasedEventArgs e)
+        private void StartDrag(PointerEventArgs e)
         {
-            e.Pointer.Capture(null);
-            CommitDrop();
-            CleanupDrag();
-            e.Handled = true;
+            _isDragging = true;
+            var card = _sourceCard;
+            _grabOffset = e.GetPosition(card);
+            var title = new TextBlock { Text = _pressTask.Title, TextWrapping = TextWrapping.Wrap, FontSize = 13, LineHeight = 18 };
+            _ghost = new Border
+            {
+                Width = card.Bounds.Width, MinHeight = card.Bounds.Height,
+                CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), Padding = new Thickness(36, 9, 10, 9),
+                IsHitTestVisible = false, Opacity = 0.96, Child = title,
+                BoxShadow = BoxShadows.Parse("0 10 28 0 #45000000"),
+                RenderTransform = new RotateTransform(2.5),
+            };
+            _ghost.Bind(Border.BackgroundProperty, this.GetResourceObservable("CardBrush"));
+            _ghost.Bind(Border.BorderBrushProperty, this.GetResourceObservable("AccentBrush"));
+            DragOverlay.Children.Add(_ghost);
+            card.Opacity = 0.3;
         }
 
-        private void Grip_CaptureLost(object sender, PointerCaptureLostEventArgs e) => CleanupDrag();
+        private void UpdateDropTarget(Point op)
+        {
+            int col = -1;
+            Border colBorder = null;
+            for (int i = 0; i < 3; i++)
+            {
+                var b = Columns[i];
+                if (!b.IsVisible || b.Bounds.Width < 1) continue;
+                var tl = b.TranslatePoint(new Point(0, 0), DragOverlay);
+                if (tl.HasValue && new Rect(tl.Value, b.Bounds.Size).Contains(op)) { col = i; colBorder = b; break; }
+            }
+            if (_dropColumnBorder != colBorder)
+            {
+                _dropColumnBorder?.Classes.Remove("drop");
+                colBorder?.Classes.Add("drop");
+                _dropColumnBorder = colBorder;
+            }
+            _dropColumn = col;
+            if (col < 0) { HideInsertionLine(); return; }
+
+            // scroll the column when near its top or bottom edge
+            var sv = ScrollFor(col);
+            var st = sv.TranslatePoint(new Point(0, 0), DragOverlay) ?? new Point();
+            if (op.Y < st.Y + 22) sv.Offset = new Vector(0, Math.Max(0, sv.Offset.Y - 8));
+            else if (op.Y > st.Y + sv.Bounds.Height - 22) sv.Offset = new Vector(0, sv.Offset.Y + 8);
+
+            var list = ListFor(col);
+            int index = 0;
+            Control lineRef = null;
+            bool above = true;
+            foreach (var item in ItemsFor(col))
+            {
+                if (item == _pressTask) continue;
+                if (!(list.ContainerFromItem(item) is Control c)) continue;
+                var p = c.TranslatePoint(new Point(0, 0), DragOverlay) ?? new Point();
+                if (op.Y < p.Y + c.Bounds.Height / 2) { lineRef = c; above = true; break; }
+                index++;
+                lineRef = c; above = false;
+            }
+            _dropIndex = index;
+            if (lineRef != null) ShowInsertionLine(lineRef, above); else HideInsertionLine();
+        }
+
+        private void Card_PointerReleased(object sender, PointerReleasedEventArgs e)
+        {
+            var task = TaskOf(sender);
+            var pressed = _pressTask;
+            bool dragged = _isDragging;
+            int col = _dropColumn, index = _dropIndex;
+            e.Pointer.Capture(null);
+            CleanupDrag();
+            if (pressed == null || task != pressed) return;
+            e.Handled = true;
+            if (dragged)
+            {
+                if (col >= 0) MoveTask(pressed, col, index);
+                return;
+            }
+            if (e.InitialPressMouseButton != MouseButton.Left) return;
+            if (task.IsNew) { task.IsNew = false; SaveTasks(); }
+            OpenEditorForTask(task);
+        }
+
+        private void Card_CaptureLost(object sender, PointerCaptureLostEventArgs e) => CleanupDrag();
 
         private void ShowInsertionLine(Control card, bool above)
         {
             if (_insertionLine == null)
             {
                 _insertionLine = new Border { Height = 3, CornerRadius = new CornerRadius(1.5), IsHitTestVisible = false };
-                _insertionLine.Bind(Border.BackgroundProperty, this.GetResourceObservable("AccentGradientBrush"));
-                DragOverlay.Children.Add(_insertionLine);
+                _insertionLine.Bind(Border.BackgroundProperty, this.GetResourceObservable("AccentBrush"));
+                DragOverlay.Children.Insert(0, _insertionLine);
             }
             var p = card.TranslatePoint(new Point(0, 0), DragOverlay) ?? new Point();
             Canvas.SetLeft(_insertionLine, p.X);
-            Canvas.SetTop(_insertionLine, above ? p.Y - 4.5 : p.Y + card.Bounds.Height + 1.5);
+            Canvas.SetTop(_insertionLine, above ? p.Y - 4.5 : p.Y + card.Bounds.Height - 1.5);
             _insertionLine.Width = card.Bounds.Width;
         }
 
@@ -1611,25 +1738,18 @@ namespace Perchy
             _insertionLine = null;
         }
 
-        private void CommitDrop()
-        {
-            if (_draggedTask == null || _dropTarget == null || _draggedTask.IsDone != _dropTarget.IsDone) return;
-            var list = _draggedTask.IsDone ? _s.CompletedTasks : _s.CurrentTasks;
-            int from = list.IndexOf(_draggedTask), to = list.IndexOf(_dropTarget);
-            if (from < 0 || to < 0) return;
-            int insertAt = _insertBefore ? (from < to ? to - 1 : to) : (from < to ? to : to + 1);
-            insertAt = Math.Max(0, Math.Min(insertAt, list.Count - 1));
-            if (insertAt != from) { list.Move(from, insertAt); SaveTasks(); }
-        }
-
         private void CleanupDrag()
         {
             if (_sourceCard != null) _sourceCard.Opacity = 1.0;
+            if (_ghost != null) DragOverlay.Children.Remove(_ghost);
+            _dropColumnBorder?.Classes.Remove("drop");
             HideInsertionLine();
+            _ghost = null;
+            _dropColumnBorder = null;
             _isDragging = false;
-            _draggedTask = null;
+            _pressTask = null;
             _sourceCard = null;
-            _dropTarget = null;
+            _dropColumn = -1;
         }
 
         // ═══ persistence ════════════════════════════════════════════════

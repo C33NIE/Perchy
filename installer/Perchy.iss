@@ -1,4 +1,4 @@
-; Perchy installer (Inno Setup 6)
+﻿; Perchy installer (Inno Setup 6)
 ; Build:  iscc /DAppVersion=2.0.0 installer\Perchy.iss
 ; Output: dist\Perchy-Setup-<version>.exe
 
@@ -44,6 +44,7 @@ RestartApplications=no
 ; clean up files from when the app was called TaskDock
 Type: files; Name: "{app}\TaskDock.exe"
 Type: files; Name: "{app}\TaskDock.exe.config"
+Type: files; Name: "{app}\Perchy.exe.config"
 Type: files; Name: "{userprograms}\TaskDock.lnk"
 Type: files; Name: "{userdesktop}\TaskDock.lnk"
 
@@ -55,8 +56,7 @@ Name: "startup"; Description: "Open Perchy when Windows starts"; GroupDescriptio
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Options:"; Flags: unchecked
 
 [Files]
-Source: "..\bin\Release\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\bin\Release\{#AppExe}.config"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "..\obj\win-publish\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{userprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"

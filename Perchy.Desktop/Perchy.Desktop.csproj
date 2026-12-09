@@ -8,8 +8,8 @@
     <AssemblyName>Perchy</AssemblyName>
     <RootNamespace>Perchy</RootNamespace>
     <ApplicationIcon>..\Assets\logo.ico</ApplicationIcon>
-    <Version>2.1.0</Version>
-    <InformationalVersion>2.1.0</InformationalVersion>
+    <Version>2.2.0</Version>
+    <InformationalVersion>2.2.0</InformationalVersion>
     <Company>Muhammad Yaseen Raja</Company>
     <Product>Perchy</Product>
     <Copyright>Copyright © 2025-2026 Muhammad Yaseen Raja</Copyright>

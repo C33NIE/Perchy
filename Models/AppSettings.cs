@@ -17,8 +17,10 @@ namespace DesktopDisplayBoard.Models
 
         public double Left { get; set; } = double.NaN;
         public double Top { get; set; } = double.NaN;
-        public double Width { get; set; } = 360;
-        public double Height { get; set; } = 560;
+        public double Width { get; set; } = 760;
+        public double Height { get; set; } = 540;
+        /// <summary>2 = the kanban board (2.2+). Older settings get the wider window once.</summary>
+        public int BoardVersion { get; set; }
 
         /// <summary>Shared folder that holds the team (OneDrive, SharePoint, Google Drive, network drive…).</summary>
         public string TeamFolder { get; set; }

@@ -33,7 +33,11 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: microsoft/setup-msbuild@v2
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Two-person team test (headless, on Windows)
+        run: dotnet run --project Perchy.Tests -c Release -- "${{ runner.temp }}/test-shots"
       - name: Build installer and zip
         shell: pwsh
         run: ./tools/build-release.ps1 -Version '${{ needs.version.outputs.version }}'

@@ -11,6 +11,7 @@ namespace Perchy
     public partial class App : Application
     {
         private Mutex _singleInstance;
+        private Mutex _runningMarker; // lets the Windows installer see Perchy is open
         private TrayIcon _tray;
         private NativeMenuItem _trayTopmost;
         public MainWindow Board { get; private set; }
@@ -28,12 +29,14 @@ namespace Perchy
                     return;
                 }
 
+                if (OperatingSystem.IsWindows()) _runningMarker = new Mutex(false, "DesktopDisplayBoard.Running");
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 Board = new MainWindow();
                 desktop.MainWindow = Board;
                 desktop.ShutdownRequested += (s, e) => Board?.SaveAll(); // ⌘Q / log out
                 Board.Show();
                 SetupTray();
+                PlatformServices.StartGlobalHotkey(() => Board?.ShowAndFocusQuickAdd());
 
                 // macOS: clicking the Dock icon brings the board back
                 if (TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime activatable)

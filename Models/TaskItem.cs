@@ -16,6 +16,7 @@ namespace DesktopDisplayBoard.Models
         private bool _isDone;
         private bool _isImportant;
         private bool _isNew;
+        private bool _isDoing;
         private DateTime? _completedAt;
         private string _assignmentId;
         private string _assignedById;
@@ -52,6 +53,9 @@ namespace DesktopDisplayBoard.Models
 
         public bool IsImportant { get => _isImportant; set => Set(ref _isImportant, value); }
 
+        /// <summary>In the "Doing" column of the board (not done yet, being worked on).</summary>
+        public bool IsDoing { get => _isDoing; set => Set(ref _isDoing, value); }
+
         /// <summary>Just arrived from a teammate and not looked at yet.</summary>
         public bool IsNew { get => _isNew; set => Set(ref _isNew, value); }
 
@@ -79,6 +83,7 @@ namespace DesktopDisplayBoard.Models
         [XmlIgnore] public string DueStatus => GetDueStatus(DueDate, HasTime, IsDone);
         [XmlIgnore] public bool IsOverdue => DueStatus == "Overdue";
         [XmlIgnore] public bool IsDueToday => DueStatus == "Today";
+        [XmlIgnore] public bool HasMeta => HasDueDate || IsAssigned || HasNotes || IsNew;
 
         public void RefreshDue()
         {
@@ -87,6 +92,7 @@ namespace DesktopDisplayBoard.Models
             Raise(nameof(DueStatus));
             Raise(nameof(IsOverdue));
             Raise(nameof(IsDueToday));
+            Raise(nameof(HasMeta));
         }
 
         /// <summary>Fixes up tasks saved by older versions of the app.</summary>

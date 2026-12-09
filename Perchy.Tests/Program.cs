@@ -19,35 +19,43 @@ using Perchy;
 static class P
 {
     static string Out;
-    static void Pump(int ms = 200)
+    internal static void Pump(int ms = 200)
     {
         var end = DateTime.Now.AddMilliseconds(ms);
         while (DateTime.Now < end) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(10); }
     }
-    static void Wait(Task t)
+    internal static void Wait(Task t)
     {
         var end = DateTime.Now.AddSeconds(30);
         while (!t.IsCompleted && DateTime.Now < end) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(10); }
         if (t.IsFaulted) throw t.Exception;
         Pump(150);
     }
-    static object Call(object o, string name, params object[] args)
+    internal static object Call(object o, string name, params object[] args)
     {
         var m = o.GetType().GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
             .First(x => x.Name == name && x.GetParameters().Length == args.Length);
         return m.Invoke(o, args);
     }
-    static T Get<T>(object o, string field) => (T)o.GetType().GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(o);
-    static T Ctl<T>(Window w, string name) where T : Control => w.FindControl<T>(name);
+    internal static T Get<T>(object o, string field) => (T)o.GetType().GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(o);
+    internal static T Ctl<T>(Window w, string name) where T : Control => w.FindControl<T>(name);
     static void Snap(Window w, string name)
     {
         Pump(400);
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         var frame = w.CaptureRenderedFrame();
         frame?.Save(Path.Combine(Out, name + ".png"));
+        if (Environment.GetEnvironmentVariable("PERCHY_HIRES") == "1" && w.Content is Control root)
+        {
+            // 2x picture of the window contents (for the website / video)
+            var size = new PixelSize((int)(root.Bounds.Width * 2), (int)(root.Bounds.Height * 2));
+            using var rtb = new Avalonia.Media.Imaging.RenderTargetBitmap(size, new Vector(192, 192));
+            rtb.Render(root);
+            rtb.Save(Path.Combine(Out, name + "@2x.png"));
+        }
         Console.WriteLine("  snap " + name);
     }
-    static MainWindow Open(string dir)
+    internal static MainWindow Open(string dir)
     {
         Environment.SetEnvironmentVariable("DDB_DATA_DIR", dir);
         var w = new MainWindow();
@@ -70,6 +78,7 @@ static class P
         AppBuilder.Configure<App>().UseSkia().WithInterFont()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
             .SetupWithoutStarting();
+        if (args.Length > 1 && args[1] == "--video") return VideoShots.Run(Out, root, teamRoot);
 
         // ── manager ──
         var boss = Open(Path.Combine(root, "boss"));
@@ -118,6 +127,18 @@ static class P
         Call(emp, "OpenEditorForTask", got); Pump();
         Snap(emp, "e03_editor");
         Call(emp, "CloseOverlays");
+
+        // employee starts it: To do -> Doing, manager sees "Working on it"
+        Call(emp, "MoveTask", got, 1, 0); Pump(300);
+        Snap(emp, "e03b_doing");
+        Thread.Sleep(200);
+        Wait((Task)Call(boss, "SyncTeamAsync"));
+        bool startedSeen = bs.SentDoing.Any(a => a.Title.StartsWith("Send the invoice"));
+        Console.WriteLine("boss sees started: " + startedSeen + " (" + string.Join("; ", bs.SentItems.Select(a => a.StatusText)) + ")");
+        Call(boss, "SentTab_Click", null, null); Pump();
+        Snap(boss, "m05b_sent_started");
+        Call(boss, "MineTab_Click", null, null);
+
         Call(emp, "CompleteTask", got, true); Pump(900);
         Console.WriteLine("emp completed: current=" + es.CurrentTasks.Count + " done=" + es.CompletedTasks.Count);
 
@@ -140,7 +161,16 @@ static class P
             Call(emp, "ApplyTheme", th, false); Pump();
             Snap(emp, "t_" + th);
         }
-        bool ok = jt.Result && got.AssignedByName == "Sarah Khan" && bs.SentItems.Any(a => a.Status == AssignmentStatus.Done);
+        // narrow window shows one column at a time
+        emp.Width = 360; Pump(500);
+        Snap(emp, "n01_narrow");
+        Call(emp, "ShowColumn", 2); Pump(300);
+        Snap(emp, "n02_narrow_done");
+        Console.WriteLine("narrow: wide=" + es.IsWide + " column=" + es.NarrowColumn);
+        bool narrowOk = !es.IsWide && es.NarrowColumn == 2;
+        emp.Width = 760; Pump(400);
+
+        bool ok = startedSeen && narrowOk && jt.Result && got.AssignedByName == "Sarah Khan" && bs.SentItems.Any(a => a.Status == AssignmentStatus.Done);
         Console.WriteLine(ok ? "PASS" : "FAIL");
         return ok ? 0 : 1;
     }

@@ -6,13 +6,13 @@ using Avalonia.Styling;
 
 namespace Perchy
 {
-    /// <summary>Same eight palettes as the Windows app.</summary>
+    /// <summary>A colour palette for the board.</summary>
     public class Theme
     {
         public string Name { get; set; }
         public bool IsDark { get; set; }
-        public string BgTop, BgBottom, Card, CardHover, Border, Text, SubText, Accent, Accent2, Input;
-        public string Danger = "#F05D6C", Warning = "#F5A524", Success = "#2BC48A";
+        public string BgTop, BgBottom, Column, Card, CardHover, Border, Text, SubText, Accent, Accent2, Input;
+        public string Danger = "#E5717B", Warning = "#E0A85A", Success = "#5BBE8E";
 
         public IBrush PreviewBackground => ThemeManager.Gradient(BgTop, BgBottom, true);
         public IBrush PreviewAccent => ThemeManager.Gradient(Accent, Accent2, false);
@@ -27,16 +27,17 @@ namespace Perchy
 
     public static class ThemeManager
     {
+        // Calm palettes: low contrast between surfaces, muted accents, nothing pure black or white text.
         public static readonly IReadOnlyList<Theme> Themes = new List<Theme>
         {
-            new Theme { Name = "Midnight", IsDark = true,  BgTop = "#191A24", BgBottom = "#13141C", Card = "#232533", CardHover = "#2B2E40", Border = "#30334A", Text = "#ECEDF6", SubText = "#8E92AA", Accent = "#7C6CFF", Accent2 = "#4F8BFF", Input = "#1E2030" },
-            new Theme { Name = "Daylight", IsDark = false, BgTop = "#F8F9FD", BgBottom = "#EEF1F8", Card = "#FFFFFF", CardHover = "#F4F6FC", Border = "#E1E5EF", Text = "#1D2130", SubText = "#6A7086", Accent = "#5B5BF0", Accent2 = "#3B82F6", Input = "#FFFFFF" },
-            new Theme { Name = "Ocean",    IsDark = true,  BgTop = "#0E2232", BgBottom = "#0A1A27", Card = "#143349", CardHover = "#1A3D56", Border = "#214964", Text = "#E6F4FF", SubText = "#86A9C2", Accent = "#2EC4D6", Accent2 = "#3B82F6", Input = "#102B3E" },
-            new Theme { Name = "Sunset",   IsDark = true,  BgTop = "#2E1828", BgBottom = "#231320", Card = "#3E2234", CardHover = "#4A2A3F", Border = "#573148", Text = "#FFEFF4", SubText = "#C99AAE", Accent = "#FF7A59", Accent2 = "#FF4F8B", Input = "#341C2C", Warning = "#FFC44D" },
-            new Theme { Name = "Forest",   IsDark = true,  BgTop = "#12201A", BgBottom = "#0E1913", Card = "#1B2E24", CardHover = "#22382C", Border = "#2B4436", Text = "#E8F5EC", SubText = "#8DB09A", Accent = "#3DDC84", Accent2 = "#1FB59A", Input = "#16271E", Success = "#3DDC84" },
-            new Theme { Name = "Lavender", IsDark = false, BgTop = "#F8F4FF", BgBottom = "#EEE7FF", Card = "#FFFFFF", CardHover = "#F8F4FF", Border = "#E2D8FA", Text = "#2B2140", SubText = "#7A6E95", Accent = "#8B5CF6", Accent2 = "#EC4899", Input = "#FFFFFF" },
-            new Theme { Name = "Mocha",    IsDark = true,  BgTop = "#221D19", BgBottom = "#1B1714", Card = "#2F2823", CardHover = "#382F29", Border = "#463A31", Text = "#F3EAE2", SubText = "#B09F90", Accent = "#D9A066", Accent2 = "#E07A5F", Input = "#28221E" },
-            new Theme { Name = "Mint",     IsDark = false, BgTop = "#F4FBF8", BgBottom = "#E7F5EE", Card = "#FFFFFF", CardHover = "#F3FAF7", Border = "#D3EADF", Text = "#17322A", SubText = "#5E7D72", Accent = "#10B981", Accent2 = "#06B6D4", Input = "#FFFFFF" },
+            new Theme { Name = "Midnight", IsDark = true,  BgTop = "#17181E", BgBottom = "#141519", Column = "#1C1D24", Card = "#24252E", CardHover = "#2A2B35", Border = "#2C2D37", Text = "#E4E4EA", SubText = "#8A8B97", Accent = "#8B8DF2", Accent2 = "#7AA2F0", Input = "#1E1F26" },
+            new Theme { Name = "Daylight", IsDark = false, BgTop = "#F7F6F3", BgBottom = "#F2F1ED", Column = "#ECEBE6", Card = "#FFFFFF", CardHover = "#FCFBF9", Border = "#E2E0DA", Text = "#2A2A30", SubText = "#77767E", Accent = "#5E63D8", Accent2 = "#6C8EE0", Input = "#FFFFFF", Danger = "#D2555F", Warning = "#C08326", Success = "#3E9F70" },
+            new Theme { Name = "Ocean",    IsDark = true,  BgTop = "#141B22", BgBottom = "#11171D", Column = "#19222A", Card = "#202B34", CardHover = "#26323C", Border = "#2A3640", Text = "#DEE7EE", SubText = "#8397A6", Accent = "#5BB5C9", Accent2 = "#6E9FD8", Input = "#18212A" },
+            new Theme { Name = "Sunset",   IsDark = true,  BgTop = "#1F1719", BgBottom = "#1A1315", Column = "#251C1F", Card = "#2E2427", CardHover = "#352A2E", Border = "#3A2E32", Text = "#F0E4E6", SubText = "#A8949A", Accent = "#E08A7A", Accent2 = "#D97A9A", Input = "#241B1E" },
+            new Theme { Name = "Forest",   IsDark = true,  BgTop = "#161B18", BgBottom = "#121714", Column = "#1B211D", Card = "#222A25", CardHover = "#28312B", Border = "#2C352F", Text = "#E2EAE4", SubText = "#8B9C90", Accent = "#7FBF97", Accent2 = "#6FB0A6", Input = "#19201C" },
+            new Theme { Name = "Lavender", IsDark = false, BgTop = "#F7F5FA", BgBottom = "#F2EFF7", Column = "#ECE8F3", Card = "#FFFFFF", CardHover = "#FCFBFE", Border = "#E2DDEB", Text = "#2C2836", SubText = "#7A7387", Accent = "#8A6FD1", Accent2 = "#B070B8", Input = "#FFFFFF", Danger = "#D2555F", Warning = "#C08326", Success = "#3E9F70" },
+            new Theme { Name = "Mocha",    IsDark = true,  BgTop = "#1C1916", BgBottom = "#181512", Column = "#221E1A", Card = "#2A2521", CardHover = "#312B26", Border = "#352F29", Text = "#EEE6DD", SubText = "#A3968A", Accent = "#D2A06E", Accent2 = "#CF8466", Input = "#201C18" },
+            new Theme { Name = "Mint",     IsDark = false, BgTop = "#F4F7F5", BgBottom = "#EFF4F1", Column = "#E7EEEA", Card = "#FFFFFF", CardHover = "#FAFCFB", Border = "#DCE5E0", Text = "#23302A", SubText = "#6E7F76", Accent = "#3E9F7E", Accent2 = "#3E95A8", Input = "#FFFFFF", Danger = "#D2555F", Warning = "#C08326", Success = "#3E9F70" },
         };
 
         public static Theme Current { get; private set; }
@@ -78,6 +79,8 @@ namespace Perchy
             r["BgBrush"] = Gradient(t.BgTop, t.BgBottom, true);
             r["CardBrush"] = card;
             r["CardHoverBrush"] = Solid(t.CardHover);
+            r["ColumnBrush"] = Solid(t.Column);
+            r["CardLineBrush"] = t.IsDark ? Solid("#FFFFFF", 0x08) : Solid(t.Border, 0xB0);
             r["LineBrush"] = line;
             r["TextBrush"] = text;
             r["SubTextBrush"] = sub;
@@ -85,6 +88,7 @@ namespace Perchy
             r["AccentBrush"] = accent;
             r["AccentSoftBrush"] = Solid(t.Accent, (byte)(t.IsDark ? 0x33 : 0x22));
             r["AccentGradientBrush"] = Gradient(t.Accent, t.Accent2, false);
+            r["PreviewColumnBrush"] = Solid(t.Column);
             r["OnAccentBrush"] = Solid("#FFFFFF");
             r["DangerBrush"] = Solid(t.Danger);
             r["DangerSoftBrush"] = Solid(t.Danger, 0x2A);
