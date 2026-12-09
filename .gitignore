@@ -1,0 +1,15 @@
+# Build output
+bin/
+obj/
+dist/
+Server/bin/
+Server/obj/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# Local settings
+.claude/settings.local.json
+launch/

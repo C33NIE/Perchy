@@ -1,0 +1,299 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Perchy"
+             x:Class="Perchy.App"
+             Name="Perchy"
+             RequestedThemeVariant="Dark">
+
+    <Application.Resources>
+        <FontFamily x:Key="UiFont">avares://Avalonia.Fonts.Inter/Assets#Inter</FontFamily>
+
+        <!-- default (Midnight) brushes; ThemeManager replaces these at runtime -->
+        <LinearGradientBrush x:Key="BgBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+            <GradientStop Color="#191A24" Offset="0"/>
+            <GradientStop Color="#13141C" Offset="1"/>
+        </LinearGradientBrush>
+        <SolidColorBrush x:Key="CardBrush" Color="#232533"/>
+        <SolidColorBrush x:Key="CardHoverBrush" Color="#2B2E40"/>
+        <SolidColorBrush x:Key="LineBrush" Color="#30334A"/>
+        <SolidColorBrush x:Key="TextBrush" Color="#ECEDF6"/>
+        <SolidColorBrush x:Key="SubTextBrush" Color="#8E92AA"/>
+        <SolidColorBrush x:Key="InputBrush" Color="#1E2030"/>
+        <SolidColorBrush x:Key="AccentBrush" Color="#7C6CFF"/>
+        <SolidColorBrush x:Key="AccentSoftBrush" Color="#337C6CFF"/>
+        <LinearGradientBrush x:Key="AccentGradientBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Color="#7C6CFF" Offset="0"/>
+            <GradientStop Color="#4F8BFF" Offset="1"/>
+        </LinearGradientBrush>
+        <SolidColorBrush x:Key="OnAccentBrush" Color="White"/>
+        <SolidColorBrush x:Key="DangerBrush" Color="#F05D6C"/>
+        <SolidColorBrush x:Key="DangerSoftBrush" Color="#2AF05D6C"/>
+        <SolidColorBrush x:Key="WarningBrush" Color="#F5A524"/>
+        <SolidColorBrush x:Key="WarningSoftBrush" Color="#2AF5A524"/>
+        <SolidColorBrush x:Key="SuccessBrush" Color="#2BC48A"/>
+        <SolidColorBrush x:Key="SuccessSoftBrush" Color="#2A2BC48A"/>
+        <SolidColorBrush x:Key="ScrimBrush" Color="#99000000"/>
+
+        <!-- 16×16 line icons -->
+        <StreamGeometry x:Key="I.Plus">M8,3 L8,13 M3,8 L13,8</StreamGeometry>
+        <StreamGeometry x:Key="I.Close">M4,4 L12,12 M12,4 L4,12</StreamGeometry>
+        <StreamGeometry x:Key="I.Check">M3.5,8.5 L6.5,11.5 L12.5,4.5</StreamGeometry>
+        <StreamGeometry x:Key="I.Star">M8,1.8 L9.85,5.75 L14.1,6.25 L10.95,9.15 L11.8,13.4 L8,11.25 L4.2,13.4 L5.05,9.15 L1.9,6.25 L6.15,5.75 Z</StreamGeometry>
+        <StreamGeometry x:Key="I.Trash">M2.8,4.3 L13.2,4.3 M6.3,4.3 L6.3,2.6 L9.7,2.6 L9.7,4.3 M4.3,4.3 L5,13.4 L11,13.4 L11.7,4.3 M6.9,7 L7.1,11 M9.1,7 L8.9,11</StreamGeometry>
+        <StreamGeometry x:Key="I.Calendar">M3.5,3.8 L12.5,3.8 Q13.5,3.8 13.5,4.8 L13.5,12.5 Q13.5,13.5 12.5,13.5 L3.5,13.5 Q2.5,13.5 2.5,12.5 L2.5,4.8 Q2.5,3.8 3.5,3.8 Z M2.5,7 L13.5,7 M5.5,2.3 L5.5,5 M10.5,2.3 L10.5,5</StreamGeometry>
+        <StreamGeometry x:Key="I.Person">M8,2.6 A2.7,2.7 0 1 1 8,8 A2.7,2.7 0 1 1 8,2.6 Z M2.8,14 C2.8,11.2 5,9.7 8,9.7 C11,9.7 13.2,11.2 13.2,14</StreamGeometry>
+        <StreamGeometry x:Key="I.People">M6,2.9 A2.35,2.35 0 1 1 6,7.6 A2.35,2.35 0 1 1 6,2.9 Z M1.6,13.6 C1.6,10.9 3.5,9.4 6,9.4 C8.5,9.4 10.4,10.9 10.4,13.6 M10.6,3.1 A2.2,2.2 0 0 1 10.9,7.4 M12,9.6 C13.5,10.1 14.4,11.4 14.4,13.6</StreamGeometry>
+        <StreamGeometry x:Key="I.Send">M2.2,7.6 L13.8,2.2 L10.4,13.8 L7.6,8.6 Z M7.6,8.6 L13.8,2.2</StreamGeometry>
+        <StreamGeometry x:Key="I.Pin">M5.8,2.4 L10.2,2.4 M6.8,2.4 L6.8,6.4 L4.4,9 L11.6,9 L9.2,6.4 L9.2,2.4 M8,9 L8,14</StreamGeometry>
+        <StreamGeometry x:Key="I.Unpin">M5.8,2.4 L10.2,2.4 M6.8,2.4 L6.8,6.4 L4.4,9 L11.6,9 L9.2,6.4 L9.2,2.4 M8,9 L8,14 M2.5,2.5 L13.5,13.5</StreamGeometry>
+        <StreamGeometry x:Key="I.Palette">M8,1.9 C4.6,1.9 1.9,4.6 1.9,8 C1.9,11.4 4.6,14.1 8,14.1 C9,14.1 9.4,13.3 9,12.6 C8.5,11.8 9.1,10.9 10,10.9 L11.4,10.9 C12.9,10.9 14.1,9.8 14.1,8.3 C14.1,4.8 11.4,1.9 8,1.9 Z M5,8 L5,8 M6.4,5 L6.4,5 M9.6,4.8 L9.6,4.8 M11.6,7.2 L11.6,7.2</StreamGeometry>
+        <StreamGeometry x:Key="I.Settings">M2.5,5 L8.1,5 M11.9,5 L13.5,5 M10,3.1 A1.9,1.9 0 1 1 10,6.9 A1.9,1.9 0 1 1 10,3.1 Z M2.5,11 L4.1,11 M7.9,11 L13.5,11 M6,9.1 A1.9,1.9 0 1 1 6,12.9 A1.9,1.9 0 1 1 6,9.1 Z</StreamGeometry>
+        <StreamGeometry x:Key="I.ChevronDown">M4.5,6 L8,9.5 L11.5,6</StreamGeometry>
+        <StreamGeometry x:Key="I.ChevronRight">M6,4.5 L9.5,8 L6,11.5</StreamGeometry>
+        <StreamGeometry x:Key="I.Back">M10,3.5 L5.5,8 L10,12.5</StreamGeometry>
+        <StreamGeometry x:Key="I.Notes">M4.2,2.4 L11.8,2.4 Q12.8,2.4 12.8,3.4 L12.8,12.6 Q12.8,13.6 11.8,13.6 L4.2,13.6 Q3.2,13.6 3.2,12.6 L3.2,3.4 Q3.2,2.4 4.2,2.4 Z M5.8,6 L10.2,6 M5.8,8.4 L10.2,8.4 M5.8,10.8 L8.4,10.8</StreamGeometry>
+        <StreamGeometry x:Key="I.Edit">M10.6,2.8 L13.2,5.4 L6,12.6 L2.8,13.2 L3.4,10 Z M9.2,4.2 L11.8,6.8</StreamGeometry>
+        <StreamGeometry x:Key="I.More">M3.5,8 L3.5,8 M8,8 L8,8 M12.5,8 L12.5,8</StreamGeometry>
+        <StreamGeometry x:Key="I.Copy">M6,5.5 L12.5,5.5 Q13.5,5.5 13.5,6.5 L13.5,13 Q13.5,14 12.5,14 L6,14 Q5,14 5,13 L5,6.5 Q5,5.5 6,5.5 Z M2.5,10.5 L2.5,3 Q2.5,2 3.5,2 L10.5,2</StreamGeometry>
+        <StreamGeometry x:Key="I.Grip">M6,4 L6,4 M10,4 L10,4 M6,8 L6,8 M10,8 L10,8 M6,12 L6,12 M10,12 L10,12</StreamGeometry>
+        <StreamGeometry x:Key="I.Info">M8,2 A6,6 0 1 1 8,14 A6,6 0 1 1 8,2 Z M8,7.2 L8,11 M8,5 L8,5</StreamGeometry>
+        <StreamGeometry x:Key="I.Warn">M8,2 A6,6 0 1 1 8,14 A6,6 0 1 1 8,2 Z M8,5 L8,8.6 M8,11 L8,11</StreamGeometry>
+        <StreamGeometry x:Key="I.Power">M8,2 L8,7.4 M4.7,4.3 A5,5 0 1 0 11.3,4.3</StreamGeometry>
+        <StreamGeometry x:Key="I.Folder">M2.2,4.2 Q2.2,3.2 3.2,3.2 L6.3,3.2 L7.8,4.8 L12.8,4.8 Q13.8,4.8 13.8,5.8 L13.8,12 Q13.8,13 12.8,13 L3.2,13 Q2.2,13 2.2,12 Z</StreamGeometry>
+        <StreamGeometry x:Key="I.Search">M7,2.5 A4.5,4.5 0 1 1 7,11.5 A4.5,4.5 0 1 1 7,2.5 Z M10.3,10.3 L13.6,13.6</StreamGeometry>
+        <StreamGeometry x:Key="I.Eye">M1.6,8 C3.6,4.4 12.4,4.4 14.4,8 C12.4,11.6 3.6,11.6 1.6,8 Z M8,6.3 A1.7,1.7 0 1 1 8,9.7 A1.7,1.7 0 1 1 8,6.3 Z</StreamGeometry>
+        <StreamGeometry x:Key="I.Party">M2.5,13.5 L5.5,4.5 L11.5,10.5 Z M9,2.5 L9.3,4 M12,4 L11,5 M13.5,7 L12,7.3</StreamGeometry>
+    </Application.Resources>
+
+    <Application.Styles>
+        <FluentTheme/>
+
+        <Style Selector="Window">
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+        </Style>
+
+        <!-- ═══ buttons, chips: one simple template ═══ -->
+        <Style Selector="Button.btn, Button.icon, Button.primary, Button.secondary, Button.link, Button.option, Button.plain, Button.chip, ToggleButton.chip, RadioButton.chip, RadioButton.tab, RadioButton.swatch">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Foreground="{TemplateBinding Foreground}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.12"/>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.12"/>
+                </Transitions>
+            </Setter>
+        </Style>
+
+        <Style Selector="Button.icon">
+            <Setter Property="Width" Value="28"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}"/>
+        </Style>
+        <Style Selector="Button.icon:pointerover">
+            <Setter Property="Background" Value="{DynamicResource CardHoverBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="Button.icon.danger:pointerover">
+            <Setter Property="Background" Value="{DynamicResource DangerSoftBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+        </Style>
+
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="{DynamicResource AccentGradientBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+            <Setter Property="Padding" Value="16,9"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="Button.primary:pointerover"><Setter Property="Opacity" Value="0.9"/></Style>
+        <Style Selector="Button.primary:pressed"><Setter Property="Opacity" Value="0.78"/></Style>
+
+        <Style Selector="Button.secondary">
+            <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Padding" Value="14,8"/>
+            <Setter Property="CornerRadius" Value="10"/>
+        </Style>
+        <Style Selector="Button.secondary:pointerover"><Setter Property="Background" Value="{DynamicResource CardHoverBrush}"/></Style>
+
+        <Style Selector="Button.link">
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Padding" Value="4,3"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="FontSize" Value="12.5"/>
+        </Style>
+        <Style Selector="Button.link:pointerover"><Setter Property="Opacity" Value="0.75"/></Style>
+
+        <Style Selector="Button.option">
+            <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="14,12"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        </Style>
+        <Style Selector="Button.option:pointerover">
+            <Setter Property="Background" Value="{DynamicResource CardHoverBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+
+        <Style Selector="Button.plain">
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="8,7"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="Button.plain:pointerover"><Setter Property="Background" Value="{DynamicResource CardHoverBrush}"/></Style>
+
+        <Style Selector="Button.chip, ToggleButton.chip, RadioButton.chip">
+            <Setter Property="Background" Value="{DynamicResource InputBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}"/>
+            <Setter Property="CornerRadius" Value="9"/>
+            <Setter Property="Padding" Value="10,5"/>
+            <Setter Property="Margin" Value="0,0,6,6"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+        <Style Selector="Button.chip:pointerover, ToggleButton.chip:pointerover, RadioButton.chip:pointerover">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SubTextBrush}"/>
+        </Style>
+        <Style Selector="Button.chip.on, ToggleButton.chip:checked, RadioButton.chip:checked">
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+
+        <Style Selector="RadioButton.tab">
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="6,6"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="RadioButton.tab:pointerover"><Setter Property="Foreground" Value="{DynamicResource TextBrush}"/></Style>
+        <Style Selector="RadioButton.tab:checked">
+            <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+
+        <!-- ═══ round tick box ═══ -->
+        <Style Selector="CheckBox.round">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel Width="22" Height="22" Background="Transparent">
+                        <Ellipse Name="ring" Margin="1" Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.6"/>
+                        <Ellipse Name="fill" Margin="1" Fill="{DynamicResource AccentGradientBrush}" Opacity="0"/>
+                        <local:Icon Name="tick" Data="{StaticResource I.Check}" Size="12" Thickness="2.4" Opacity="0"
+                                    Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="CheckBox.round:pointerover /template/ Ellipse#ring"><Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/></Style>
+        <Style Selector="CheckBox.round:pointerover /template/ local|Icon#tick"><Setter Property="Opacity" Value="0.55"/></Style>
+        <Style Selector="CheckBox.round:checked /template/ Ellipse#fill"><Setter Property="Opacity" Value="1"/></Style>
+        <Style Selector="CheckBox.round:checked /template/ Ellipse#ring"><Setter Property="Opacity" Value="0"/></Style>
+        <Style Selector="CheckBox.round:checked /template/ local|Icon#tick">
+            <Setter Property="Opacity" Value="1"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+
+        <!-- ═══ on/off switch ═══ -->
+        <Style Selector="CheckBox.switch">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Grid ColumnDefinitions="*,Auto" Background="Transparent">
+                        <ContentPresenter Content="{TemplateBinding Content}" VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}"/>
+                        <Border Name="track" Grid.Column="1" Width="38" Height="22" CornerRadius="11" Margin="10,0,0,0"
+                                Background="{DynamicResource InputBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                            <Border Name="thumb" Width="16" Height="16" CornerRadius="8" Margin="2,0" HorizontalAlignment="Left"
+                                    Background="{DynamicResource SubTextBrush}"/>
+                        </Border>
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="CheckBox.switch:checked /template/ Border#track">
+            <Setter Property="Background" Value="{DynamicResource AccentGradientBrush}"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+        </Style>
+        <Style Selector="CheckBox.switch:checked /template/ Border#thumb">
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="Background" Value="White"/>
+        </Style>
+
+        <!-- ═══ text ═══ -->
+        <Style Selector="TextBox">
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="MinHeight" Value="36"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBox.bare">
+            <Setter Property="Padding" Value="2,0"/>
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="FontSize" Value="13.5"/>
+        </Style>
+        <Style Selector="TextBox.bare /template/ Border#PART_BorderElement, TextBox.bare:pointerover /template/ Border#PART_BorderElement, TextBox.bare:focus /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+
+        <Style Selector="TextBlock.section">
+            <Setter Property="FontSize" Value="10.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="LetterSpacing" Value="0.6"/>
+            <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}"/>
+            <Setter Property="Margin" Value="2,16,0,8"/>
+        </Style>
+        <Style Selector="TextBlock.sub">
+            <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="FontSize" Value="12.5"/>
+        </Style>
+        <Style Selector="TextBlock.display">
+            <Setter Property="FontSize" Value="19"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+
+        <Style Selector="ProgressBar">
+            <Setter Property="Height" Value="5"/>
+            <Setter Property="MinHeight" Value="5"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="Background" Value="{DynamicResource InputBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentGradientBrush}"/>
+        </Style>
+    </Application.Styles>
+</Application>

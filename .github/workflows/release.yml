@@ -1,0 +1,115 @@
+name: Release
+
+# Push a tag like v2.1.0 to build Windows + Mac downloads and create a DRAFT release.
+# Review the draft on GitHub, then click "Publish release".
+# Run it by hand (Actions → Release → Run workflow) to add missing files to an existing release.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version (e.g. 2.1.0). Files are added to release v<version>, or a draft is made.'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - id: v
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then v="${{ inputs.version }}"; else v="${GITHUB_REF_NAME#v}"; fi
+          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Version '$v' must look like 1.2.3"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Two-person team test (headless, on Windows)
+        run: dotnet run --project Perchy.Tests -c Release -- "${{ runner.temp }}/test-shots"
+      - name: Build installer and zip
+        shell: pwsh
+        run: ./tools/build-release.ps1 -Version '${{ needs.version.outputs.version }}'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*
+
+  mac:
+    needs: version
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Two-person team test (headless, on macOS)
+        run: dotnet run --project Perchy.Tests -c Release -- "$RUNNER_TEMP/test-shots"
+
+      - name: Build Perchy.app and .dmg (Apple silicon + Intel)
+        run: |
+          tools/build-mac.sh '${{ needs.version.outputs.version }}' arm64
+          tools/build-mac.sh '${{ needs.version.outputs.version }}' x64
+
+      - name: Launch the packaged app and take a snapshot
+        continue-on-error: true
+        run: |
+          export DDB_DATA_DIR="$RUNNER_TEMP/perchy-data" PERCHY_SNAPSHOT="$RUNNER_TEMP/test-shots/launch.png" PERCHY_SNAPSHOT_EXIT=1 PERCHY_NO_NOTIFY=1
+          obj/mac-arm64/Perchy.app/Contents/MacOS/Perchy &
+          pid=$!
+          for i in $(seq 1 60); do [ -f "$PERCHY_SNAPSHOT.txt" ] && break; sleep 1; done
+          cat "$PERCHY_SNAPSHOT.txt" || echo "no snapshot"
+          kill $pid 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-test-shots
+          path: ${{ runner.temp }}/test-shots
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: dist/*.dmg
+
+  release:
+    needs: [version, windows, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: mac
+          path: dist
+      - name: Create draft release, or add missing files to an existing one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          v='${{ needs.version.outputs.version }}'
+          ls -la dist
+          if gh release view "v$v" >/dev/null 2>&1; then
+            have=$(gh release view "v$v" --json assets --jq '.assets[].name')
+            for f in dist/*; do
+              n=$(basename "$f")
+              if grep -qxF "$n" <<< "$have"; then echo "keeping existing $n"; else gh release upload "v$v" "$f"; fi
+            done
+          else
+            gh release create "v$v" dist/* --draft --title "Perchy $v" --generate-notes --target '${{ github.sha }}'
+          fi
