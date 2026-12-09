@@ -1,4 +1,4 @@
-# Renders the TaskDock logo (same geometry as LogoImage in App.xaml)
+# Renders the Perchy logo (same geometry as LogoImage in App.xaml)
 # to Assets/logo.png (512px) and a multi-size Assets/logo.ico.
 # Run from the repo root:  powershell -ExecutionPolicy Bypass -File tools\make-logo.ps1
 

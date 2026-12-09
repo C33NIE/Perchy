@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:m="clr-namespace:DesktopDisplayBoard.Models"
-        Title="TaskDock"
+        Title="Perchy"
         Icon="Assets/logo.ico"
         Width="360" Height="560" MinWidth="300" MinHeight="380"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
@@ -809,7 +809,7 @@
                                     <Button Style="{StaticResource SecondaryButton}" Margin="0,18,0,4" HorizontalAlignment="Left" Click="Quit_Click">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE7E8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0"/>
-                                            <TextBlock Text="Quit TaskDock"/>
+                                            <TextBlock Text="Quit Perchy"/>
                                         </StackPanel>
                                     </Button>
                                     <TextBlock Text="{Binding VersionText}" FontSize="11" Foreground="{DynamicResource SubTextBrush}" Margin="2,8,0,4"/>
@@ -848,7 +848,7 @@
                                     </TextBlock>
                                     <TextBlock FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" Margin="0,4,0,0">
                                         <Run Text="2." FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
-                                        <Run Text="Send them the invite — they paste the code into TaskDock."/>
+                                        <Run Text="Send them the invite — they paste the code into Perchy."/>
                                     </TextBlock>
                                     <Border CornerRadius="10" Background="{DynamicResource AccentSoftBrush}" Padding="10,8" Margin="0,10,0,10"
                                             Visibility="{Binding InviteCode, Converter={StaticResource EmptyToVis}}">
@@ -897,7 +897,7 @@
                         <!-- step 1: name -->
                         <StackPanel x:Name="WelcomeStepName" VerticalAlignment="Center">
                             <Image Source="{StaticResource LogoImage}" Width="76" Height="76"/>
-                            <TextBlock Text="Welcome to TaskDock" FontFamily="{StaticResource DisplayFont}" FontSize="20" FontWeight="SemiBold"
+                            <TextBlock Text="Welcome to Perchy" FontFamily="{StaticResource DisplayFont}" FontSize="20" FontWeight="SemiBold"
                                        HorizontalAlignment="Center" Margin="0,16,0,6"/>
                             <TextBlock Text="Your to-do list that stays on your desktop, on top of every app."
                                        TextWrapping="Wrap" TextAlignment="Center" FontSize="13" Foreground="{DynamicResource SubTextBrush}"/>

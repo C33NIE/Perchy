@@ -7,11 +7,11 @@ using System.Windows;
 // General Information about an assembly is controlled through the following
 // set of attributes. Change these attribute values to modify the information
 // associated with an assembly.
-[assembly: AssemblyTitle("TaskDock")]
+[assembly: AssemblyTitle("Perchy")]
 [assembly: AssemblyDescription("")]
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyCompany("Muhammad Yaseen Raja")]
-[assembly: AssemblyProduct("TaskDock")]
+[assembly: AssemblyProduct("Perchy")]
 [assembly: AssemblyCopyright("Copyright © 2025-2026 Muhammad Yaseen Raja")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]

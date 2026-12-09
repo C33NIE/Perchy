@@ -1,14 +1,14 @@
-; TaskDock installer (Inno Setup 6)
-; Build:  iscc /DAppVersion=2.0.0 installer\TaskDock.iss
-; Output: dist\TaskDock-Setup-<version>.exe
+; Perchy installer (Inno Setup 6)
+; Build:  iscc /DAppVersion=2.0.0 installer\Perchy.iss
+; Output: dist\Perchy-Setup-<version>.exe
 
 #ifndef AppVersion
   #define AppVersion "2.0.0"
 #endif
-#define AppName "TaskDock"
-#define AppExe "TaskDock.exe"
+#define AppName "Perchy"
+#define AppExe "Perchy.exe"
 #define AppPublisher "Muhammad Yaseen Raja"
-#define AppUrl "https://github.com/C33NIE/TaskDock"
+#define AppUrl "https://github.com/C33NIE/Perchy"
 
 [Setup]
 ; Keep this AppId forever — it's how upgrades find the existing install.
@@ -22,12 +22,12 @@ AppSupportURL={#AppUrl}/issues
 AppUpdatesURL={#AppUrl}/releases
 ; Per-user install: no admin prompt, works on locked-down work PCs.
 PrivilegesRequired=lowest
-DefaultDirName={localappdata}\Programs\TaskDock
+DefaultDirName={localappdata}\Programs\Perchy
 DisableProgramGroupPage=yes
 DisableDirPage=yes
 DisableReadyPage=yes
 OutputDir=..\dist
-OutputBaseFilename=TaskDock-Setup-{#AppVersion}
+OutputBaseFilename=Perchy-Setup-{#AppVersion}
 SetupIconFile=..\Assets\logo.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
@@ -40,11 +40,18 @@ AppMutex=DesktopDisplayBoard.Running
 CloseApplications=yes
 RestartApplications=no
 
+[InstallDelete]
+; clean up files from when the app was called TaskDock
+Type: files; Name: "{app}\TaskDock.exe"
+Type: files; Name: "{app}\TaskDock.exe.config"
+Type: files; Name: "{userprograms}\TaskDock.lnk"
+Type: files; Name: "{userdesktop}\TaskDock.lnk"
+
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-Name: "startup"; Description: "Open TaskDock when Windows starts"; GroupDescription: "Options:"
+Name: "startup"; Description: "Open Perchy when Windows starts"; GroupDescription: "Options:"
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Options:"; Flags: unchecked
 
 [Files]
@@ -63,7 +70,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: 
     Flags: uninsdeletevalue dontcreatekey
 
 [Run]
-Filename: "{app}\{#AppExe}"; Description: "Open TaskDock now"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppExe}"; Description: "Open Perchy now"; Flags: nowait postinstall skipifsilent
 
 ; Tasks and settings live in %LOCALAPPDATA%\DesktopDisplayBoard and are kept on uninstall,
 ; so reinstalling or upgrading never loses anyone's list.

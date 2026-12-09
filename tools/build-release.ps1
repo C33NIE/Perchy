@@ -33,16 +33,16 @@ if (-not $iscc) { throw "Inno Setup 6 not found. Install it with:  winget instal
 
 if (Test-Path dist) { Remove-Item -Recurse -Force dist }
 New-Item -ItemType Directory dist | Out-Null
-& $iscc /Q "/DAppVersion=$Version" installer\TaskDock.iss
+& $iscc /Q "/DAppVersion=$Version" installer\Perchy.iss
 if ($LASTEXITCODE -ne 0) { throw "Installer build failed" }
 
 # 4. portable zip (no install needed — just unzip and run)
-$stage = Join-Path $env:TEMP "TaskDock-$Version"
+$stage = Join-Path $env:TEMP "Perchy-$Version"
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory $stage | Out-Null
-Copy-Item bin\Release\TaskDock.exe $stage
-if (Test-Path bin\Release\TaskDock.exe.config) { Copy-Item bin\Release\TaskDock.exe.config $stage }
-Compress-Archive -Path "$stage\*" -DestinationPath "dist\TaskDock-$Version-portable.zip"
+Copy-Item bin\Release\Perchy.exe $stage
+if (Test-Path bin\Release\Perchy.exe.config) { Copy-Item bin\Release\Perchy.exe.config $stage }
+Compress-Archive -Path "$stage\*" -DestinationPath "dist\Perchy-$Version-portable.zip"
 Remove-Item -Recurse -Force $stage
 
 Get-ChildItem dist | ForEach-Object { "{0}  ({1:N0} KB)" -f $_.Name, ($_.Length / 1KB) }

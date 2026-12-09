@@ -100,6 +100,28 @@ namespace DesktopDisplayBoard.Services
             }
             catch { }
 
+            // macOS: OneDrive, Google Drive, Dropbox and Box sync into ~/Library/CloudStorage
+            try
+            {
+                string cloud = Path.Combine(profile, "Library", "CloudStorage");
+                if (Directory.Exists(cloud))
+                {
+                    foreach (var dir in Directory.GetDirectories(cloud))
+                    {
+                        string name = Path.GetFileName(dir);
+                        if (name.StartsWith("OneDrive", StringComparison.OrdinalIgnoreCase)) Add(dir, name.Replace("-", " "));
+                        else if (name.StartsWith("GoogleDrive", StringComparison.OrdinalIgnoreCase))
+                        {
+                            Add(Path.Combine(dir, "My Drive"), "Google Drive");
+                            Add(Path.Combine(dir, "Shared drives"), "Google shared drives");
+                        }
+                        else if (name.StartsWith("Dropbox", StringComparison.OrdinalIgnoreCase)) Add(dir, "Dropbox");
+                        else if (name.StartsWith("Box", StringComparison.OrdinalIgnoreCase)) Add(dir, "Box");
+                    }
+                }
+            }
+            catch { }
+
             // Google Drive for desktop mounts as its own drive letter
             try
             {

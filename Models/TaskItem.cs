@@ -77,12 +77,16 @@ namespace DesktopDisplayBoard.Models
         [XmlIgnore] public bool HasDueDate => DueDate.HasValue;
         [XmlIgnore] public string DueText => FormatDue(DueDate, HasTime, IsDone);
         [XmlIgnore] public string DueStatus => GetDueStatus(DueDate, HasTime, IsDone);
+        [XmlIgnore] public bool IsOverdue => DueStatus == "Overdue";
+        [XmlIgnore] public bool IsDueToday => DueStatus == "Today";
 
         public void RefreshDue()
         {
             Raise(nameof(HasDueDate));
             Raise(nameof(DueText));
             Raise(nameof(DueStatus));
+            Raise(nameof(IsOverdue));
+            Raise(nameof(IsDueToday));
         }
 
         /// <summary>Fixes up tasks saved by older versions of the app.</summary>

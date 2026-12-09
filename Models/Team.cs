@@ -84,6 +84,11 @@ namespace DesktopDisplayBoard.Models
         [XmlIgnore] public string DueText => TaskItem.FormatDue(DueDate, HasTime, Status == AssignmentStatus.Done);
         [XmlIgnore] public string DueStatus => TaskItem.GetDueStatus(DueDate, HasTime, Status == AssignmentStatus.Done);
         [XmlIgnore] public bool IsDone => Status == AssignmentStatus.Done;
+        [XmlIgnore] public bool IsDeclined => Status == AssignmentStatus.Declined;
+        [XmlIgnore] public bool IsOpen => Status == AssignmentStatus.Sent;
+        [XmlIgnore] public bool IsSeen => Status == AssignmentStatus.Sent && Seen;
+        [XmlIgnore] public bool IsOverdue => DueStatus == "Overdue";
+        [XmlIgnore] public bool IsDueToday => DueStatus == "Today";
 
         [XmlIgnore]
         public string StatusText

@@ -1,6 +1,6 @@
-<p align="center"><img src="Assets/logo.png" width="96" alt="TaskDock logo"></p>
+<p align="center"><img src="Assets/logo.png" width="96" alt="Perchy logo"></p>
 
-# TaskDock
+# Perchy
 
 A to-do list that lives on your desktop and stays on top of every app, so your tasks are always in view. Managers can send tasks straight onto their team's boards.
 
@@ -8,10 +8,10 @@ A to-do list that lives on your desktop and stays on top of every app, so your t
 
 ## Download
 
-Get the latest version from the [Releases page](https://github.com/C33NIE/TaskDock/releases/latest):
+Get the latest version from the [Releases page](https://github.com/C33NIE/Perchy/releases/latest):
 
-- **TaskDock-Setup-x.y.z.exe** — recommended. Installs just for you (no admin needed), adds a Start menu shortcut, and can open it when Windows starts.
-- **TaskDock-x.y.z-portable.zip** — no install: unzip and run `TaskDock.exe`.
+- **Perchy-Setup-x.y.z.exe** — recommended. Installs just for you (no admin needed), adds a Start menu shortcut, and can open it when Windows starts.
+- **Perchy-x.y.z-portable.zip** — no install: unzip and run `Perchy.exe`.
 
 Works on Windows 10 and 11. If Windows shows "Windows protected your PC", click **More info → Run anyway** (the app isn't code-signed yet). Your tasks are kept when you update or uninstall.
 

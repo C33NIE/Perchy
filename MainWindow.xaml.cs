@@ -94,7 +94,7 @@ namespace DesktopDisplayBoard
             }
         }
 
-        public string VersionText => "TaskDock " + System.Reflection.Assembly.GetExecutingAssembly()
+        public string VersionText => "Perchy " + System.Reflection.Assembly.GetExecutingAssembly()
             .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
             .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().Select(a => a.InformationalVersion).FirstOrDefault();
 
@@ -328,7 +328,7 @@ namespace DesktopDisplayBoard
             {
                 _settings.HasSeenTrayTip = true;
                 SaveSettings();
-                Notify("Still here", "TaskDock is running in the tray. Click its icon (or press Ctrl+Alt+N) to bring it back.");
+                Notify("Still here", "Perchy is running in the tray. Click its icon (or press Ctrl+Alt+N) to bring it back.");
             }
         }
 
@@ -393,7 +393,7 @@ namespace DesktopDisplayBoard
 
         private void SetupTray()
         {
-            _tray = new Forms.NotifyIcon { Text = "TaskDock", Visible = true };
+            _tray = new Forms.NotifyIcon { Text = "Perchy", Visible = true };
             try
             {
                 var res = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/logo.ico"));
@@ -1258,7 +1258,7 @@ namespace DesktopDisplayBoard
                 ?? PickFolder("Choose where to keep the team folder. Pick a place your team can reach — e.g. OneDrive, Google Drive or a shared network drive.");
             if (parent == null) return false;
 
-            string folder = TeamService.IsTeamFolder(parent) ? parent : Path.Combine(parent, SafeFileName(name) + " (TaskDock)");
+            string folder = TeamService.IsTeamFolder(parent) ? parent : Path.Combine(parent, SafeFileName(name) + " (Perchy)");
             try
             {
                 _team = TeamService.IsTeamFolder(folder)
@@ -1291,7 +1291,7 @@ namespace DesktopDisplayBoard
                 var child = SafeSubfolders(folder).FirstOrDefault(TeamService.IsTeamFolder);
                 if (child == null)
                 {
-                    ShowToast("That folder isn't a TaskDock team. Ask your manager which folder to pick.", "\uE946");
+                    ShowToast("That folder isn't a Perchy team. Ask your manager which folder to pick.", "\uE946");
                     return;
                 }
                 folder = child;
@@ -1367,10 +1367,10 @@ namespace DesktopDisplayBoard
         {
             string folderName = Path.GetFileName(TeamFolder.TrimEnd(Path.DirectorySeparatorChar));
             string message =
-                "Join our team “" + TeamName + "” on TaskDock so I can send you tasks:\r\n\r\n" +
+                "Join our team “" + TeamName + "” on Perchy so I can send you tasks:\r\n\r\n" +
                 "1. Open the shared folder “" + folderName + "” I sent you and make sure it syncs to your PC " +
                 "(OneDrive: choose “Add shortcut to My files”; Google Drive and Dropbox sync it automatically).\r\n" +
-                "2. Open TaskDock → Settings → Join your team, and enter this code:\r\n\r\n" +
+                "2. Open Perchy → Settings → Join your team, and enter this code:\r\n\r\n" +
                 "    " + InviteCode + "\r\n";
             try { Clipboard.SetText(message); ShowToast("Invite copied — paste it into an email or chat", "\uE8C8"); }
             catch { ShowToast("Couldn't copy — the code is " + InviteCode, "\uE946"); }
