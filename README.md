@@ -8,12 +8,21 @@ A to-do list that lives on your desktop and stays on top of every app, so your t
 
 ## Download
 
-Get the latest version from the [Releases page](https://github.com/C33NIE/Perchy/releases/latest):
+Get the latest version from the [Releases page](https://github.com/C33NIE/Perchy/releases/latest).
 
+**Windows 10 / 11**
 - **Perchy-Setup-x.y.z.exe** — recommended. Installs just for you (no admin needed), adds a Start menu shortcut, and can open it when Windows starts.
 - **Perchy-x.y.z-portable.zip** — no install: unzip and run `Perchy.exe`.
 
-Works on Windows 10 and 11. If Windows shows "Windows protected your PC", click **More info → Run anyway** (the app isn't code-signed yet). Your tasks are kept when you update or uninstall.
+If Windows shows "Windows protected your PC", click **More info → Run anyway** (the app isn't code-signed yet).
+
+**Mac (macOS 12 or later)**
+- **Perchy-x.y.z-mac-apple-silicon.dmg** for Macs with an M1/M2/M3/M4 chip, or **…-mac-intel.dmg** for older Intel Macs (Apple menu → About This Mac tells you which).
+- Open the .dmg and drag **Perchy** into **Applications**.
+- The first time only: open Perchy, click **Done** on the "Perchy Not Opened" message, then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. (Apple shows this for apps that aren't from the App Store or notarized yet.)
+- Perchy lives in the menu bar (the ✓ icon at the top of the screen) — click it to show or hide the board.
+
+Your tasks are kept when you update or uninstall. Windows and Mac people can be in the same team.
 
 ## Features
 
@@ -23,46 +32,48 @@ Works on Windows 10 and 11. If Windows shows "Windows protected your PC", click 
 - Overdue tasks turn red and today's turn amber, and you get a reminder when a timed task is due.
 - Drag the ≡ handle to reorder; deleting has an Undo.
 - **8 themes**: Midnight, Daylight, Ocean, Sunset, Forest, Lavender, Mocha and Mint, plus adjustable transparency.
-- **Tray icon & shortcut** — closing hides it to the tray; press **Ctrl + Alt + N** from any app to add a task.
+- **Tray / menu-bar icon** — closing hides it there. On Windows press **Ctrl + Alt + N** from any app to add a task; on Mac press **⌘N** in Perchy.
 
 ## Teams: managers assigning work
 
 The first time you open the app it asks **How will you use it?** — *Just for me*, *My team uses it*, or *I manage a team*.
 
 **Managers**
-1. Choose *I manage a team* (or **Settings → Start a new team**) and type a team name. The team folder is created in your OneDrive automatically (you pick a folder if there's no OneDrive/Google Drive/Dropbox).
+1. Choose *I manage a team* (or **Settings → Start a new team**) and type a team name. The team folder is created in your OneDrive, Google Drive or Dropbox automatically (you pick a folder if there's no OneDrive/Google Drive/Dropbox).
 2. In the team panel, click **Show folder** → right-click it → **Share** with your people.
 3. Click **Copy invite** and paste it into an email or chat. It contains an 8-character code like `K7Q2-9XMA`.
 
 **Team members**
-1. Make sure the shared folder syncs to your PC (OneDrive: open the link → *Add shortcut to My files*).
+1. Make sure the shared folder syncs to your computer (OneDrive: open the link → *Add shortcut to My files*).
 2. Choose *My team uses it* (or **Settings → Join your team**) and type the invite code — or just click **Join** if the team is listed.
 
-Then a manager types a task, picks **For: Ali**, and presses Enter. It shows up on Ali's board marked **NEW**, with a notification. When Ali ticks it off, the manager sees **Done** under **Assigned by me**. People can decline a task, and managers can edit or cancel it.
+Perchy only uses that shared folder to pass tasks around, so there are no accounts, no server and nothing to pay for. Then a manager types a task, picks **For: Ali**, and presses Enter. It shows up on Ali's board marked **NEW**, with a notification. When Ali ticks it off, the manager sees **Done** under **Assigned by me**. People can decline a task, and managers can edit or cancel it.
 
 <p align="center"><img src="docs/screenshots/team.png" width="300" alt="Team panel"> <img src="docs/screenshots/themes.png" width="300" alt="Settings and themes"></p>
 
 ## Building
 
-Open `DesktopDisplayBoard.sln` in Visual Studio 2022 (.NET Framework 4.8) and build.
+**Windows app** (`DesktopDisplayBoard.csproj`): open `DesktopDisplayBoard.sln` in Visual Studio 2022 (.NET Framework 4.8) and build.
 
-To make a release locally (needs [Inno Setup 6](https://jrsoftware.org/isinfo.php)):
+**Mac app** (`Perchy.Desktop/`, [Avalonia](https://avaloniaui.net), .NET 8): `dotnet run --project Perchy.Desktop` runs it on Mac or Windows. On a Mac, `tools/build-mac.sh 2.1.0 arm64` makes `Perchy.app` and a .dmg in `dist/`. It shares the task and team code in `Models/` and `Services/` with the Windows app, so both read the same team folders.
+
+**Test**: `dotnet run --project Perchy.Tests -- <folder>` runs a manager-and-employee team test and saves screenshots.
+
+To make a Windows release locally (needs [Inno Setup 6](https://jrsoftware.org/isinfo.php)):
 
 ```
-powershell -ExecutionPolicy Bypass -File tools\build-release.ps1 -Version 2.0.0
+powershell -ExecutionPolicy Bypass -File tools\build-release.ps1 -Version 2.1.0
 ```
-
-This writes the installer and portable zip to `dist\`.
 
 ### Publishing a release
 
-Push a version tag and GitHub Actions builds everything and creates a **draft** release:
+Push a version tag and GitHub Actions builds the Windows installer, the portable zip and both Mac disk images (testing on a Mac along the way), then creates a **draft** release:
 
 ```
-git tag v2.0.0
-git push origin v2.0.0
+git tag v2.1.0
+git push origin v2.1.0
 ```
 
 Check the draft on the Releases page, then click **Publish release**.
 
-Your data is stored in `%LOCALAPPDATA%\DesktopDisplayBoard`. To regenerate the logo/icon run `tools\make-logo.ps1`.
+Your data is stored in `%LOCALAPPDATA%\DesktopDisplayBoard` on Windows and `~/Library/Application Support/Perchy` on Mac. To regenerate the logo/icon run `tools\make-logo.ps1`.

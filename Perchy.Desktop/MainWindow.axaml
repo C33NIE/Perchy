@@ -1,0 +1,780 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m="clr-namespace:DesktopDisplayBoard.Models"
+        xmlns:local="clr-namespace:Perchy"
+        x:Class="Perchy.MainWindow"
+        Title="Perchy"
+        Width="360" Height="560" MinWidth="320" MinHeight="400"
+        SystemDecorations="None" TransparencyLevelHint="Transparent" Background="Transparent"
+        CanResize="True" WindowStartupLocation="Manual"
+        Foreground="{DynamicResource TextBrush}">
+
+    <Window.Resources>
+        <!-- ═══ task card ═══ -->
+        <DataTemplate x:Key="TaskTemplate" DataType="m:TaskItem">
+            <Border Classes="card" Classes.new="{Binding IsNew}" Classes.done="{Binding IsDone}" Classes.important="{Binding IsImportant}"
+                    Tag="card" Cursor="Hand"
+                    PointerPressed="Card_PointerPressed" PointerReleased="Card_PointerReleased" ContextRequested="Card_ContextRequested">
+                <Grid ColumnDefinitions="16,Auto,*,Auto">
+                    <Border Classes="grip" Background="Transparent" VerticalAlignment="Top" Margin="0,3,0,0" Cursor="SizeAll"
+                            ToolTip.Tip="Drag to reorder"
+                            PointerPressed="Grip_PointerPressed" PointerMoved="Grip_PointerMoved"
+                            PointerReleased="Grip_PointerReleased" PointerCaptureLost="Grip_CaptureLost">
+                        <local:Icon Data="{StaticResource I.Grip}" Size="14" Thickness="2.2" Foreground="{DynamicResource SubTextBrush}"/>
+                    </Border>
+
+                    <CheckBox Grid.Column="1" Classes="round" VerticalAlignment="Top" Margin="0,0,10,0"
+                              IsChecked="{Binding IsDone, Mode=TwoWay}" Click="TaskCheck_Click" ToolTip.Tip="Mark as done"/>
+
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                        <TextBlock Classes="title" Text="{Binding Title}" TextWrapping="Wrap" FontSize="13.5" Margin="0,2,0,0"/>
+                        <WrapPanel Margin="0,5,0,-3">
+                            <Border Classes="pill" Background="{DynamicResource AccentGradientBrush}" IsVisible="{Binding IsNew}">
+                                <TextBlock Text="NEW" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource OnAccentBrush}"/>
+                            </Border>
+                            <Border Classes="pill" Background="{DynamicResource AccentSoftBrush}" IsVisible="{Binding IsAssigned}"
+                                    ToolTip.Tip="Assigned to you by a teammate">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <local:Icon Data="{StaticResource I.Person}" Size="10" Foreground="{DynamicResource AccentBrush}"/>
+                                    <TextBlock FontSize="11" Foreground="{DynamicResource AccentBrush}">
+                                        <Run Text="from "/><Run Text="{Binding AssignedByName}" FontWeight="SemiBold"/>
+                                    </TextBlock>
+                                </StackPanel>
+                            </Border>
+                            <Border Classes="pill due" Classes.overdue="{Binding IsOverdue}" Classes.today="{Binding IsDueToday}"
+                                    IsVisible="{Binding HasDueDate}">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <local:Icon Data="{StaticResource I.Calendar}" Size="10"/>
+                                    <TextBlock Classes="pt" Text="{Binding DueText}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Classes="pill" IsVisible="{Binding HasNotes}" ToolTip.Tip="{Binding Notes}">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <local:Icon Data="{StaticResource I.Notes}" Size="10"/>
+                                    <TextBlock Classes="pt" Text="Notes"/>
+                                </StackPanel>
+                            </Border>
+                        </WrapPanel>
+                    </StackPanel>
+
+                    <Panel Grid.Column="3" VerticalAlignment="Top" Margin="4,-3,0,0">
+                        <local:Icon Classes="mark" Data="{StaticResource I.Star}" Filled="True" Size="13" Margin="6,6,4,0"
+                                    VerticalAlignment="Top" Foreground="{DynamicResource WarningBrush}" IsVisible="{Binding IsImportant}"
+                                    ToolTip.Tip="Important"/>
+                        <StackPanel Classes="actions" Orientation="Horizontal">
+                            <Button Classes="icon star" Width="26" Height="26" Click="StarTask_Click" ToolTip.Tip="Mark as important">
+                                <local:Icon Data="{StaticResource I.Star}" Size="13" Filled="{Binding IsImportant}"/>
+                            </Button>
+                            <Button Classes="icon danger" Width="26" Height="26" Click="DeleteTask_Click" ToolTip.Tip="Delete">
+                                <local:Icon Data="{StaticResource I.Trash}" Size="13"/>
+                            </Button>
+                        </StackPanel>
+                    </Panel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- ═══ assigned-by-me card ═══ -->
+        <DataTemplate x:Key="SentTemplate" DataType="m:Assignment">
+            <Border Classes="card sent" Classes.seen="{Binding IsSeen}" Classes.done="{Binding IsDone}" Classes.declined="{Binding IsDeclined}"
+                    Classes.open="{Binding IsOpen}" Cursor="Hand" Padding="10,9,6,9" PointerReleased="SentCard_PointerReleased">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Panel Width="22" Height="22" VerticalAlignment="Top" Margin="0,0,10,0">
+                        <Ellipse Classes="dot" StrokeThickness="1"/>
+                        <local:Icon Classes="sentglyph" Data="{StaticResource I.Send}" Size="11" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <local:Icon Classes="seenglyph" Data="{StaticResource I.Eye}" Size="11" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <local:Icon Classes="doneglyph" Data="{StaticResource I.Check}" Size="11" Thickness="2.2" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <local:Icon Classes="declinedglyph" Data="{StaticResource I.Close}" Size="10" Thickness="2" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Panel>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Classes="title" Text="{Binding Title}" TextWrapping="Wrap" FontSize="13.5" Margin="0,2,0,0"/>
+                        <WrapPanel Margin="0,5,0,-3">
+                            <Border Classes="pill" Background="{DynamicResource AccentSoftBrush}">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <local:Icon Data="{StaticResource I.Person}" Size="10" Foreground="{DynamicResource AccentBrush}"/>
+                                    <TextBlock Text="{Binding ToName}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Classes="pill status">
+                                <TextBlock Classes="pt" Text="{Binding StatusText}"/>
+                            </Border>
+                            <Border Classes="pill due" Classes.overdue="{Binding IsOverdue}" Classes.today="{Binding IsDueToday}"
+                                    IsVisible="{Binding HasDueDate}">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <local:Icon Data="{StaticResource I.Calendar}" Size="10"/>
+                                    <TextBlock Classes="pt" Text="{Binding DueText}"/>
+                                </StackPanel>
+                            </Border>
+                        </WrapPanel>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Classes="actions" Orientation="Horizontal" VerticalAlignment="Top" Margin="4,-3,0,0">
+                        <Button Classes="icon edit" Width="26" Height="26" Click="EditSent_Click" ToolTip.Tip="Edit" IsVisible="{Binding IsOpen}">
+                            <local:Icon Data="{StaticResource I.Edit}" Size="13"/>
+                        </Button>
+                        <Button Classes="icon danger" Width="26" Height="26" Click="RemoveSent_Click" ToolTip.Tip="Cancel or clear">
+                            <local:Icon Data="{StaticResource I.Close}" Size="12"/>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- ═══ team member row ═══ -->
+        <DataTemplate x:Key="MemberTemplate" DataType="m:TeamMember">
+            <Border Classes="member" Classes.online="{Binding IsOnline}" CornerRadius="10" Padding="8" Margin="0,0,0,4">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Panel Width="36" Height="36" Margin="0,0,10,0">
+                        <Ellipse Fill="{DynamicResource AccentGradientBrush}"/>
+                        <TextBlock Text="{Binding Initials}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource OnAccentBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Ellipse Classes="onlinedot" Width="11" Height="11" Stroke="{DynamicResource CardBrush}" StrokeThickness="2"
+                                 HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+                    </Panel>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding DisplayName}" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                            <Border Classes="pill" Margin="6,0,0,0" Background="{DynamicResource AccentSoftBrush}" IsVisible="{Binding IsManager}">
+                                <TextBlock Text="{Binding RoleText}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="{Binding LastSeenText}" FontSize="11.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,2,0,0"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding CanManage}">
+                        <Button Classes="secondary" Padding="10,5" FontSize="12" Click="AssignToMember_Click" ToolTip.Tip="Give this person a task">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <local:Icon Data="{StaticResource I.Send}" Size="11"/>
+                                <TextBlock Text="Assign"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="icon" Margin="2,0,0,0" Click="MemberMore_Click" ToolTip.Tip="More">
+                            <local:Icon Data="{StaticResource I.More}" Size="14" Thickness="2.4"/>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- ═══ team found on this machine ═══ -->
+        <DataTemplate x:Key="FoundTeamTemplate" DataType="m:FoundTeam">
+            <Border CornerRadius="10" Background="{DynamicResource AccentSoftBrush}" Padding="10,8" Margin="0,0,0,8">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <local:Icon Data="{StaticResource I.People}" Size="16" Margin="0,0,10,0" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock FontSize="11" Foreground="{DynamicResource SubTextBrush}"><Run Text="Found in "/><Run Text="{Binding Where}"/></TextBlock>
+                    </StackPanel>
+                    <Button Grid.Column="2" Classes="primary" Padding="12,6" FontSize="12" Content="Join" Click="JoinFound_Click"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Window.Styles>
+        <!-- cards -->
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Padding" Value="4,9,6,9"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
+        </Style>
+        <Style Selector="Border.card.sent"><Setter Property="Padding" Value="10,9,6,9"/></Style>
+        <Style Selector="Border.card:pointerover"><Setter Property="Background" Value="{DynamicResource CardHoverBrush}"/></Style>
+        <Style Selector="Border.card.new"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/></Style>
+        <Style Selector="Border.card.important TextBlock.title"><Setter Property="FontWeight" Value="SemiBold"/></Style>
+        <Style Selector="Border.card StackPanel.actions"><Setter Property="Opacity" Value="0"/></Style>
+        <Style Selector="Border.card:pointerover StackPanel.actions"><Setter Property="Opacity" Value="1"/></Style>
+        <Style Selector="Border.card:pointerover local|Icon.mark"><Setter Property="Opacity" Value="0"/></Style>
+        <Style Selector="Border.card Border.grip"><Setter Property="Opacity" Value="0"/></Style>
+        <Style Selector="Border.card:pointerover Border.grip"><Setter Property="Opacity" Value="0.75"/></Style>
+        <Style Selector="Border.card.important Button.star"><Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/></Style>
+
+        <!-- pills -->
+        <Style Selector="Border.pill">
+            <Setter Property="CornerRadius" Value="7"/>
+            <Setter Property="Padding" Value="6,2"/>
+            <Setter Property="Margin" Value="0,0,5,3"/>
+            <Setter Property="Background" Value="{DynamicResource InputBrush}"/>
+        </Style>
+        <Style Selector="Border.pill local|Icon"><Setter Property="Foreground" Value="{DynamicResource SubTextBrush}"/></Style>
+        <Style Selector="TextBlock.pt">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}"/>
+        </Style>
+        <Style Selector="Border.pill.today"><Setter Property="Background" Value="{DynamicResource WarningSoftBrush}"/></Style>
+        <Style Selector="Border.pill.today TextBlock"><Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/></Style>
+        <Style Selector="Border.pill.today local|Icon"><Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/></Style>
+        <Style Selector="Border.pill.overdue"><Setter Property="Background" Value="{DynamicResource DangerSoftBrush}"/></Style>
+        <Style Selector="Border.pill.overdue TextBlock"><Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/></Style>
+        <Style Selector="Border.pill.overdue local|Icon"><Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/></Style>
+
+        <!-- done -->
+        <Style Selector="Border.card.done"><Setter Property="Opacity" Value="0.7"/></Style>
+        <Style Selector="Border.card.sent.done"><Setter Property="Opacity" Value="1"/></Style>
+        <Style Selector="Border.card.done TextBlock.title">
+            <Setter Property="TextDecorations" Value="Strikethrough"/>
+            <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}"/>
+        </Style>
+        <Style Selector="Border.card.done Border.pill.due"><Setter Property="Background" Value="Transparent"/></Style>
+
+        <!-- sent status -->
+        <Style Selector="Border.sent Ellipse.dot">
+            <Setter Property="Fill" Value="{DynamicResource InputBrush}"/>
+            <Setter Property="Stroke" Value="{DynamicResource LineBrush}"/>
+        </Style>
+        <Style Selector="Border.sent local|Icon.sentglyph"><Setter Property="Foreground" Value="{DynamicResource SubTextBrush}"/></Style>
+        <Style Selector="Border.sent local|Icon.seenglyph, Border.sent local|Icon.doneglyph, Border.sent local|Icon.declinedglyph">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="Border.sent.seen Ellipse.dot"><Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/></Style>
+        <Style Selector="Border.sent.seen local|Icon.sentglyph"><Setter Property="IsVisible" Value="False"/></Style>
+        <Style Selector="Border.sent.seen local|Icon.seenglyph">
+            <Setter Property="IsVisible" Value="True"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <Style Selector="Border.sent.seen Border.status TextBlock"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/></Style>
+        <Style Selector="Border.sent.done Ellipse.dot">
+            <Setter Property="Fill" Value="{DynamicResource SuccessBrush}"/>
+            <Setter Property="Stroke" Value="Transparent"/>
+        </Style>
+        <Style Selector="Border.sent.done local|Icon.sentglyph"><Setter Property="IsVisible" Value="False"/></Style>
+        <Style Selector="Border.sent.done local|Icon.doneglyph"><Setter Property="IsVisible" Value="True"/></Style>
+        <Style Selector="Border.sent.done Border.status"><Setter Property="Background" Value="{DynamicResource SuccessSoftBrush}"/></Style>
+        <Style Selector="Border.sent.done Border.status TextBlock"><Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/></Style>
+        <Style Selector="Border.sent.declined Ellipse.dot">
+            <Setter Property="Fill" Value="{DynamicResource DangerBrush}"/>
+            <Setter Property="Stroke" Value="Transparent"/>
+        </Style>
+        <Style Selector="Border.sent.declined local|Icon.sentglyph"><Setter Property="IsVisible" Value="False"/></Style>
+        <Style Selector="Border.sent.declined local|Icon.declinedglyph"><Setter Property="IsVisible" Value="True"/></Style>
+        <Style Selector="Border.sent.declined Border.status"><Setter Property="Background" Value="{DynamicResource DangerSoftBrush}"/></Style>
+        <Style Selector="Border.sent.declined Border.status TextBlock"><Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/></Style>
+
+        <!-- members -->
+        <Style Selector="Border.member"><Setter Property="Background" Value="Transparent"/></Style>
+        <Style Selector="Border.member:pointerover"><Setter Property="Background" Value="{DynamicResource CardBrush}"/></Style>
+        <Style Selector="Border.member Ellipse.onlinedot"><Setter Property="Fill" Value="{DynamicResource SubTextBrush}"/></Style>
+        <Style Selector="Border.member.online Ellipse.onlinedot"><Setter Property="Fill" Value="{DynamicResource SuccessBrush}"/></Style>
+
+        <!-- overlays -->
+        <Style Selector="Panel.overlay">
+            <Setter Property="Background" Value="{DynamicResource ScrimBrush}"/>
+            <Setter Property="IsVisible" Value="False"/>
+            <Setter Property="Transitions">
+                <Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.16"/></Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.sheet">
+            <Setter Property="Background" Value="{DynamicResource BgBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="Padding" Value="16,14"/>
+            <Setter Property="Margin" Value="10"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="BoxShadow" Value="0 6 24 0 #50000000"/>
+        </Style>
+        <Style Selector="Border.swatch">
+            <Setter Property="BorderBrush" Value="Transparent"/>
+        </Style>
+        <Style Selector="Button:pointerover Border.swatch"><Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/></Style>
+        <Style Selector="Border.swatch.selected"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/></Style>
+        <Style Selector="Border.resize"><Setter Property="Background" Value="Transparent"/></Style>
+    </Window.Styles>
+
+    <Panel>
+        <Grid Margin="12">
+            <Border x:Name="Shell" CornerRadius="18" Background="{DynamicResource BgBrush}" BorderBrush="{DynamicResource LineBrush}"
+                    BorderThickness="1" BoxShadow="0 3 22 0 #59000000" ClipToBounds="False">
+                <Border CornerRadius="17" ClipToBounds="True">
+                <Grid x:Name="Root" RowDefinitions="Auto,Auto,Auto,Auto,*">
+
+                    <!-- ═══ header ═══ -->
+                    <Grid Grid.Row="0" Margin="16,14,8,10" Background="Transparent" ColumnDefinitions="Auto,*,Auto"
+                          PointerPressed="Header_PointerPressed">
+                        <Image Source="avares://Perchy/Assets/logo.png" Width="32" Height="32" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Greeting}" FontSize="11.5" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding DateTitle}" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Classes="icon" Click="OpenTeam_Click" ToolTip.Tip="Your team" IsVisible="{Binding IsInTeam}">
+                                <Panel>
+                                    <local:Icon Data="{StaticResource I.People}" Size="15"/>
+                                    <Ellipse Width="7" Height="7" Fill="{DynamicResource SuccessBrush}" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                             Margin="0,-2,-4,0" IsVisible="{Binding AnyoneElseOnline}"/>
+                                </Panel>
+                            </Button>
+                            <Button Classes="icon" Click="Pin_Click" ToolTip.Tip="{Binding PinTooltip}">
+                                <Panel>
+                                    <local:Icon Data="{StaticResource I.Pin}" Size="15" IsVisible="{Binding IsPinned}"/>
+                                    <local:Icon Data="{StaticResource I.Unpin}" Size="15" IsVisible="{Binding !IsPinned}"/>
+                                </Panel>
+                            </Button>
+                            <Button Classes="icon" Click="NextTheme_Click" ToolTip.Tip="Switch theme">
+                                <local:Icon Data="{StaticResource I.Palette}" Size="15"/>
+                            </Button>
+                            <Button Classes="icon" Click="OpenSettings_Click" ToolTip.Tip="Settings">
+                                <local:Icon Data="{StaticResource I.Settings}" Size="15"/>
+                            </Button>
+                            <Button Classes="icon" Click="Close_Click" ToolTip.Tip="Hide (Perchy keeps running in the menu bar)">
+                                <local:Icon Data="{StaticResource I.Close}" Size="12"/>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- ═══ progress ═══ -->
+                    <Grid Grid.Row="1" Margin="16,0,16,12" ColumnDefinitions="*,Auto" IsVisible="{Binding HasAnyTasks}">
+                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressValue}" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="{Binding ProgressText}" FontSize="11.5" Foreground="{DynamicResource SubTextBrush}" Margin="10,0,0,0"/>
+                    </Grid>
+
+                    <!-- ═══ tabs (managers) ═══ -->
+                    <Border Grid.Row="2" Margin="12,0,12,10" CornerRadius="10" Padding="3" Background="{DynamicResource InputBrush}"
+                            IsVisible="{Binding IsManager}">
+                        <UniformGrid Columns="2">
+                            <RadioButton x:Name="MineTab" Classes="tab" GroupName="tabs" IsChecked="{Binding IsMineTab, Mode=OneWay}" Click="MineTab_Click"
+                                         Content="{Binding MineTabText}"/>
+                            <RadioButton x:Name="SentTab" Classes="tab" GroupName="tabs" IsChecked="{Binding IsSentTab, Mode=OneWay}" Click="SentTab_Click"
+                                         Content="{Binding SentTabText}"/>
+                        </UniformGrid>
+                    </Border>
+
+                    <!-- ═══ quick add ═══ -->
+                    <StackPanel Grid.Row="3" Margin="12,0,12,10">
+                        <Border x:Name="QuickAddBorder" CornerRadius="12" Padding="5" Background="{DynamicResource InputBrush}"
+                                BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                            <Grid ColumnDefinitions="Auto,*">
+                                <Button Classes="btn" Width="32" Height="32" CornerRadius="9" Background="{DynamicResource AccentGradientBrush}"
+                                        Click="QuickAddButton_Click" ToolTip.Tip="Add (Enter)" Focusable="False">
+                                    <Panel>
+                                        <local:Icon Data="{StaticResource I.Plus}" Size="14" Thickness="2.2" Foreground="White" IsVisible="{Binding !IsQuickForSomeone}"/>
+                                        <local:Icon Data="{StaticResource I.Send}" Size="14" Thickness="1.8" Foreground="White" IsVisible="{Binding IsQuickForSomeone}"/>
+                                    </Panel>
+                                </Button>
+                                <TextBox x:Name="QuickAddBox" Grid.Column="1" Classes="bare" Margin="8,0,4,0" Watermark="{Binding QuickAddHint}"
+                                         KeyDown="QuickAddBox_KeyDown"/>
+                            </Grid>
+                        </Border>
+
+                        <WrapPanel x:Name="QuickOptions" Margin="2,8,0,-6" IsVisible="False">
+                            <Button x:Name="QuickFor" Classes="chip" Classes.on="{Binding IsQuickForSomeone}" Click="QuickFor_Click"
+                                    IsVisible="{Binding CanAssign}" ToolTip.Tip="Who is this task for?">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <local:Icon Data="{StaticResource I.Person}" Size="11"/>
+                                    <TextBlock Text="{Binding QuickForText}"/>
+                                    <local:Icon Data="{StaticResource I.ChevronDown}" Size="10"/>
+                                </StackPanel>
+                            </Button>
+                            <ToggleButton x:Name="QuickToday" Classes="chip" Click="QuickDue_Click" ToolTip.Tip="Due today">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <local:Icon Data="{StaticResource I.Calendar}" Size="11"/>
+                                    <TextBlock Text="Today"/>
+                                </StackPanel>
+                            </ToggleButton>
+                            <ToggleButton x:Name="QuickTomorrow" Classes="chip" Click="QuickDue_Click" Content="Tomorrow" ToolTip.Tip="Due tomorrow"/>
+                            <ToggleButton x:Name="QuickImportant" Classes="chip" Click="QuickChip_Click" ToolTip.Tip="Mark as important">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <local:Icon Data="{StaticResource I.Star}" Size="11" Filled="True" Foreground="{DynamicResource WarningBrush}"/>
+                                    <TextBlock Text="Important"/>
+                                </StackPanel>
+                            </ToggleButton>
+                            <Button Classes="chip" Content="More…" Click="QuickMore_Click" ToolTip.Tip="Add a time, notes or another date"/>
+                        </WrapPanel>
+                    </StackPanel>
+
+                    <!-- ═══ my tasks ═══ -->
+                    <ScrollViewer x:Name="TaskScroll" Grid.Row="4" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsMineTab}">
+                        <StackPanel Margin="12,0,12,12">
+                            <ItemsControl x:Name="CurrentList" ItemsSource="{Binding CurrentTasks}" ItemTemplate="{StaticResource TaskTemplate}"/>
+
+                            <StackPanel Margin="0,26,0,10" HorizontalAlignment="Center" IsVisible="{Binding !HasCurrentTasks}">
+                                <Panel Width="64" Height="64" HorizontalAlignment="Center">
+                                    <Ellipse Fill="{DynamicResource AccentSoftBrush}"/>
+                                    <local:Icon Data="{StaticResource I.Check}" Size="28" Thickness="1.8" Foreground="{DynamicResource AccentBrush}"
+                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Panel>
+                                <TextBlock Text="{Binding EmptyTitle}" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,12,0,4"/>
+                                <TextBlock Text="{Binding EmptySubtitle}" Classes="sub" HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="240"/>
+                            </StackPanel>
+
+                            <Grid Margin="2,10,0,8" IsVisible="{Binding HasCompletedTasks}">
+                                <Button Classes="link" Foreground="{DynamicResource SubTextBrush}" HorizontalAlignment="Left" Click="ToggleCompleted_Click">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Panel>
+                                            <local:Icon Data="{StaticResource I.ChevronDown}" Size="11" IsVisible="{Binding ShowCompleted}"/>
+                                            <local:Icon Data="{StaticResource I.ChevronRight}" Size="11" IsVisible="{Binding !ShowCompleted}"/>
+                                        </Panel>
+                                        <TextBlock Text="{Binding CompletedHeader}"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="link" HorizontalAlignment="Right" Content="Clear all" Click="ClearCompleted_Click"
+                                        ToolTip.Tip="Remove all completed tasks"/>
+                            </Grid>
+                            <ItemsControl x:Name="CompletedList" ItemsSource="{Binding CompletedTasks}" ItemTemplate="{StaticResource TaskTemplate}"
+                                          IsVisible="{Binding ShowCompleted}"/>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- ═══ assigned by me ═══ -->
+                    <ScrollViewer Grid.Row="4" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsSentTab}">
+                        <StackPanel Margin="12,0,12,12">
+                            <ItemsControl ItemsSource="{Binding SentItems}" ItemTemplate="{StaticResource SentTemplate}"/>
+                            <StackPanel Margin="0,26,0,10" HorizontalAlignment="Center" IsVisible="{Binding !HasSentItems}">
+                                <Panel Width="64" Height="64" HorizontalAlignment="Center">
+                                    <Ellipse Fill="{DynamicResource AccentSoftBrush}"/>
+                                    <local:Icon Data="{StaticResource I.Send}" Size="26" Foreground="{DynamicResource AccentBrush}"
+                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Panel>
+                                <TextBlock Text="Nothing assigned yet" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,12,0,4"/>
+                                <TextBlock Classes="sub" TextAlignment="Center" MaxWidth="250" HorizontalAlignment="Center"
+                                           Text="Type a task above, tap “For:” and pick who it's for. You'll see here when they finish it."/>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- drag & drop insertion line -->
+                    <Canvas x:Name="DragOverlay" Grid.RowSpan="5" IsHitTestVisible="False"/>
+
+                    <!-- ═══ task editor ═══ -->
+                    <Panel x:Name="EditorOverlay" Classes="overlay" Grid.RowSpan="5" PointerPressed="Scrim_PointerPressed">
+                        <Border Classes="sheet">
+                            <ScrollViewer>
+                                <StackPanel>
+                                    <Grid>
+                                        <TextBlock x:Name="EditorHeading" Text="New task" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <Button Classes="icon" HorizontalAlignment="Right" Click="CloseOverlays_Click">
+                                            <local:Icon Data="{StaticResource I.Close}" Size="12"/>
+                                        </Button>
+                                    </Grid>
+                                    <TextBlock x:Name="EditorFromText" Margin="0,4,0,0" FontSize="12" Foreground="{DynamicResource AccentBrush}" IsVisible="False"
+                                               TextWrapping="Wrap"/>
+
+                                    <TextBox x:Name="EditTitle" Watermark="What needs doing?" FontSize="14" TextWrapping="Wrap" Margin="0,12,0,8"
+                                             KeyDown="EditTitle_KeyDown"/>
+                                    <TextBox x:Name="EditNotes" Watermark="Notes (optional)" AcceptsReturn="True" TextWrapping="Wrap"
+                                             MinHeight="58" MaxHeight="120" VerticalContentAlignment="Top"/>
+
+                                    <TextBlock Text="DUE" Classes="section"/>
+                                    <WrapPanel>
+                                        <RadioButton x:Name="DueNone" Classes="chip" GroupName="due" Content="No date" Click="Due_Click"/>
+                                        <RadioButton x:Name="DueToday" Classes="chip" GroupName="due" Content="Today" Click="Due_Click"/>
+                                        <RadioButton x:Name="DueTomorrow" Classes="chip" GroupName="due" Content="Tomorrow" Click="Due_Click"/>
+                                        <RadioButton x:Name="DuePick" Classes="chip" GroupName="due" Click="DuePick_Click">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <local:Icon Data="{StaticResource I.Calendar}" Size="11"/>
+                                                <TextBlock x:Name="DuePickText" Text="Pick a date"/>
+                                            </StackPanel>
+                                        </RadioButton>
+                                    </WrapPanel>
+                                    <TextBox x:Name="EditTime" Watermark="Time (optional) — e.g. 3pm or 15:30" Margin="0,2,0,0" IsVisible="False"/>
+
+                                    <ToggleButton x:Name="ImportantToggle" Classes="chip" HorizontalAlignment="Left" Margin="0,12,0,0">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <local:Icon Data="{StaticResource I.Star}" Size="11" Filled="True" Foreground="{DynamicResource WarningBrush}"/>
+                                            <TextBlock Text="Important"/>
+                                        </StackPanel>
+                                    </ToggleButton>
+
+                                    <StackPanel x:Name="AssignSection" IsVisible="False">
+                                        <TextBlock Text="ASSIGN TO" Classes="section"/>
+                                        <WrapPanel x:Name="AssignList"/>
+                                    </StackPanel>
+
+                                    <TextBlock x:Name="EditorError" Foreground="{DynamicResource DangerBrush}" FontSize="12" Margin="0,8,0,0"
+                                               TextWrapping="Wrap" IsVisible="False"/>
+
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0" Spacing="8">
+                                        <Button Classes="secondary" Content="Cancel" Click="CloseOverlays_Click"/>
+                                        <Button x:Name="SaveButton" Classes="primary" Content="Add task" Click="SaveEditor_Click"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Border>
+                    </Panel>
+
+                    <!-- ═══ settings ═══ -->
+                    <Panel x:Name="SettingsOverlay" Classes="overlay" Grid.RowSpan="5" PointerPressed="Scrim_PointerPressed">
+                        <Border Classes="sheet" VerticalAlignment="Stretch" Padding="16,14,6,14">
+                            <Grid RowDefinitions="Auto,*">
+                                <Grid Margin="0,0,10,0">
+                                    <TextBlock Text="Settings" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <Button Classes="icon" HorizontalAlignment="Right" Click="CloseOverlays_Click">
+                                        <local:Icon Data="{StaticResource I.Close}" Size="12"/>
+                                    </Button>
+                                </Grid>
+                                <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel Margin="0,0,10,0">
+                                        <TextBlock Text="YOUR NAME" Classes="section"/>
+                                        <TextBox x:Name="SettingsName" Watermark="Your name" LostFocus="SettingsName_LostFocus"/>
+
+                                        <TextBlock Text="THEME" Classes="section"/>
+                                        <ItemsControl ItemsSource="{Binding ThemeChoices}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="local:ThemeChoice">
+                                                    <Button Classes="btn" Padding="0" Margin="0,0,6,8" Click="ThemeChoice_Click" HorizontalAlignment="Stretch"
+                                                            HorizontalContentAlignment="Stretch" Focusable="False">
+                                                        <StackPanel>
+                                                            <Border Classes="swatch" Classes.selected="{Binding IsSelected}" CornerRadius="11" BorderThickness="2" Padding="2">
+                                                                <Border CornerRadius="8" Height="46" Background="{Binding Theme.PreviewBackground}">
+                                                                    <StackPanel VerticalAlignment="Center" Margin="7,0">
+                                                                        <Border Height="9" CornerRadius="3" Background="{Binding Theme.PreviewCard}" Margin="0,0,0,4"/>
+                                                                        <Border Height="9" CornerRadius="3" Background="{Binding Theme.PreviewAccent}" Width="26" HorizontalAlignment="Left"/>
+                                                                    </StackPanel>
+                                                                </Border>
+                                                            </Border>
+                                                            <TextBlock Text="{Binding Theme.Name}" FontSize="11" HorizontalAlignment="Center" Margin="0,3,0,0"
+                                                                       Foreground="{DynamicResource SubTextBrush}"/>
+                                                        </StackPanel>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+
+                                        <TextBlock Text="WINDOW" Classes="section"/>
+                                        <CheckBox x:Name="TopmostSwitch" Classes="switch" Content="Always on top of other apps" Click="TopmostSwitch_Click"/>
+                                        <CheckBox x:Name="StartupSwitch" Classes="switch" Content="{Binding StartupText}" Click="StartupSwitch_Click"/>
+                                        <TextBlock Text="Transparency" FontSize="13" Margin="0,2,0,8"/>
+                                        <WrapPanel>
+                                            <RadioButton x:Name="OpacitySolid" Classes="chip" GroupName="opacity" Content="Solid" Tag="1.0" Click="Opacity_Click"/>
+                                            <RadioButton x:Name="OpacitySoft" Classes="chip" GroupName="opacity" Content="Soft" Tag="0.93" Click="Opacity_Click"/>
+                                            <RadioButton x:Name="OpacityGlass" Classes="chip" GroupName="opacity" Content="See-through" Tag="0.82" Click="Opacity_Click"/>
+                                        </WrapPanel>
+
+                                        <TextBlock Text="TEAM" Classes="section"/>
+                                        <Border CornerRadius="12" Background="{DynamicResource CardBrush}" Padding="12">
+                                            <StackPanel>
+                                                <StackPanel IsVisible="{Binding !IsInTeam}">
+                                                    <TextBlock Classes="sub" Text="With a team, your manager can put tasks straight onto your board."/>
+                                                    <TextBlock Text="Join your team" FontSize="13" FontWeight="SemiBold" Margin="0,12,0,6"/>
+                                                    <ItemsControl ItemsSource="{Binding FoundTeams}" ItemTemplate="{StaticResource FoundTeamTemplate}"/>
+                                                    <Grid ColumnDefinitions="*,Auto">
+                                                        <TextBox x:Name="JoinCodeBox" Watermark="Invite code, e.g. K7Q2-9XMA" KeyDown="JoinCodeBox_KeyDown"/>
+                                                        <Button Grid.Column="1" Classes="primary" Padding="14,7" Margin="8,0,0,0" Content="Join" Click="JoinByCode_Click"/>
+                                                    </Grid>
+                                                    <Button Classes="link" HorizontalAlignment="Left" Margin="-4,6,0,0" Content="Or find the team folder myself…" Click="JoinTeam_Click"/>
+                                                    <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,12"/>
+                                                    <TextBlock Text="Start a new team" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                                    <Grid ColumnDefinitions="*,Auto">
+                                                        <TextBox x:Name="NewTeamName" Watermark="Team name, e.g. Marketing" KeyDown="NewTeamName_KeyDown"/>
+                                                        <Button Grid.Column="1" Classes="secondary" Padding="14,7" Margin="8,0,0,0" Content="Create" Click="CreateTeam_Click"/>
+                                                    </Grid>
+                                                    <TextBlock Text="{Binding CreateWhereText}" FontSize="11.5" Classes="sub" Margin="0,6,0,0"/>
+                                                </StackPanel>
+                                                <StackPanel IsVisible="{Binding IsInTeam}">
+                                                    <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="{Binding TeamName}"/>
+                                                    <TextBlock FontSize="12" Classes="sub" Margin="0,2,0,10" Text="{Binding TeamRoleText}"/>
+                                                    <WrapPanel>
+                                                        <Button Classes="secondary" Padding="12,7" Margin="0,0,8,0" Content="Open team" Click="OpenTeam_Click"/>
+                                                        <Button Classes="secondary" Padding="12,7" Foreground="{DynamicResource DangerBrush}" Content="Leave team" Click="LeaveTeam_Click"/>
+                                                    </WrapPanel>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <TextBlock Text="TIPS" Classes="section"/>
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" LineHeight="20">
+                                            <Run Text="{Binding ShortcutTip}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/><Run Text="  jump to the add box"/><LineBreak/>
+                                            <Run Text="Click" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/><Run Text="  a task to change it or add notes"/><LineBreak/>
+                                            <Run Text="Drag ⋮⋮" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/><Run Text="  on a task to reorder"/><LineBreak/>
+                                            <Run Text="!Call Sam tomorrow" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/><Run Text="  important + due tomorrow"/>
+                                        </TextBlock>
+
+                                        <Button Classes="secondary" Margin="0,18,0,4" HorizontalAlignment="Left" Click="Quit_Click">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <local:Icon Data="{StaticResource I.Power}" Size="13"/>
+                                                <TextBlock Text="Quit Perchy"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <TextBlock Text="{Binding VersionText}" FontSize="11" Foreground="{DynamicResource SubTextBrush}" Margin="2,8,0,4"/>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Grid>
+                        </Border>
+                    </Panel>
+
+                    <!-- ═══ team ═══ -->
+                    <Panel x:Name="TeamOverlay" Classes="overlay" Grid.RowSpan="5" PointerPressed="Scrim_PointerPressed">
+                        <Border Classes="sheet" VerticalAlignment="Stretch" Padding="14">
+                            <Grid RowDefinitions="Auto,*,Auto">
+                                <Grid Margin="2,0,0,10">
+                                    <StackPanel Margin="0,0,34,0">
+                                        <TextBlock Text="{Binding TeamName}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding TeamSummary}" FontSize="12" Foreground="{DynamicResource SubTextBrush}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <Button Classes="icon" HorizontalAlignment="Right" VerticalAlignment="Top" Click="CloseOverlays_Click">
+                                        <local:Icon Data="{StaticResource I.Close}" Size="12"/>
+                                    </Button>
+                                </Grid>
+                                <ScrollViewer Grid.Row="1">
+                                    <ItemsControl ItemsSource="{Binding Members}" ItemTemplate="{StaticResource MemberTemplate}"/>
+                                </ScrollViewer>
+                                <Border Grid.Row="2" CornerRadius="12" Background="{DynamicResource CardBrush}" Padding="12" Margin="0,10,0,0">
+                                    <StackPanel>
+                                        <TextBlock FontSize="13" FontWeight="SemiBold" Text="Invite people in 2 steps"/>
+                                        <TextBlock FontSize="12" Classes="sub" Margin="0,6,0,0">
+                                            <Run Text="1. " FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/><Run Text="{Binding ShareStepText}"/>
+                                        </TextBlock>
+                                        <TextBlock FontSize="12" Classes="sub" Margin="0,4,0,0">
+                                            <Run Text="2. " FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/><Run Text="Send them the invite — they paste the code into Perchy."/>
+                                        </TextBlock>
+                                        <Border CornerRadius="10" Background="{DynamicResource AccentSoftBrush}" Padding="10,8" Margin="0,10,0,10"
+                                                IsVisible="{Binding HasInviteCode}">
+                                            <StackPanel>
+                                                <TextBlock Text="INVITE CODE" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
+                                                <TextBlock Text="{Binding InviteCode}" FontSize="20" FontWeight="Bold" LetterSpacing="1.5"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <WrapPanel>
+                                            <Button Classes="primary" Padding="12,7" FontSize="12" Margin="0,0,8,0" Click="CopyInvite_Click">
+                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                    <local:Icon Data="{StaticResource I.Copy}" Size="12"/>
+                                                    <TextBlock Text="Copy invite"/>
+                                                </StackPanel>
+                                            </Button>
+                                            <Button Classes="secondary" Padding="12,7" FontSize="12" Content="Show folder" Click="OpenTeamFolder_Click"
+                                                    ToolTip.Tip="{Binding TeamFolder}"/>
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </Panel>
+
+                    <!-- ═══ confirm ═══ -->
+                    <Panel x:Name="ConfirmOverlay" Classes="overlay" Grid.RowSpan="5">
+                        <Border Classes="sheet" Margin="22">
+                            <StackPanel>
+                                <TextBlock x:Name="ConfirmTitle" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="ConfirmMessage" FontSize="13" Classes="sub" Margin="0,8,0,0"/>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0" Spacing="8">
+                                    <Button x:Name="ConfirmCancel" Classes="secondary" Content="Cancel" Click="ConfirmCancel_Click"/>
+                                    <Button x:Name="ConfirmOk" Classes="primary" Content="OK" Click="ConfirmOk_Click"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </Panel>
+
+                    <!-- ═══ welcome (first run) ═══ -->
+                    <Panel x:Name="WelcomeOverlay" Grid.RowSpan="5" Background="{DynamicResource BgBrush}" IsVisible="False">
+                        <ScrollViewer>
+                            <Panel Margin="24,20">
+                                <StackPanel x:Name="WelcomeStepName" VerticalAlignment="Center">
+                                    <Image Source="avares://Perchy/Assets/logo.png" Width="76" Height="76"/>
+                                    <TextBlock Text="Welcome to Perchy" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,16,0,6"/>
+                                    <TextBlock Text="Your to-do list that perches on your desktop, on top of every app."
+                                               Classes="sub" TextAlignment="Center" FontSize="13"/>
+                                    <TextBlock Text="WHAT SHOULD WE CALL YOU?" Classes="section" Margin="2,24,0,8"/>
+                                    <TextBox x:Name="WelcomeName" Watermark="Your name" FontSize="14" KeyDown="WelcomeName_KeyDown"/>
+                                    <Button Classes="primary" Content="Continue" Margin="0,14,0,0" Padding="18,11" HorizontalAlignment="Stretch" Click="WelcomeDone_Click"/>
+                                </StackPanel>
+
+                                <StackPanel x:Name="WelcomeStepMode" VerticalAlignment="Center" IsVisible="False">
+                                    <TextBlock Text="How will you use it?" Classes="display" Margin="0,0,0,4"/>
+                                    <TextBlock Text="You can change this any time in Settings." Classes="sub" Margin="0,0,0,16"/>
+                                    <Button Classes="option" Click="WelcomeSolo_Click">
+                                        <Grid ColumnDefinitions="Auto,*">
+                                            <Panel Width="38" Height="38" Margin="0,0,12,0">
+                                                <Ellipse Fill="{DynamicResource AccentSoftBrush}"/>
+                                                <local:Icon Data="{StaticResource I.Person}" Size="17" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Panel>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="Just for me" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                                                <TextBlock Text="A personal to-do list on my desktop." FontSize="12" Classes="sub" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Button>
+                                    <Button Classes="option" Click="WelcomeMember_Click">
+                                        <Grid ColumnDefinitions="Auto,*">
+                                            <Panel Width="38" Height="38" Margin="0,0,12,0">
+                                                <Ellipse Fill="{DynamicResource AccentSoftBrush}"/>
+                                                <local:Icon Data="{StaticResource I.People}" Size="17" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Panel>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="My team uses it" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                                                <TextBlock Text="Join my team so my manager can send me tasks." FontSize="12" Classes="sub" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Button>
+                                    <Button Classes="option" Click="WelcomeManager_Click">
+                                        <Grid ColumnDefinitions="Auto,*">
+                                            <Panel Width="38" Height="38" Margin="0,0,12,0">
+                                                <Ellipse Fill="{DynamicResource AccentSoftBrush}"/>
+                                                <local:Icon Data="{StaticResource I.Send}" Size="17" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Panel>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="I manage a team" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                                                <TextBlock Text="Create a team and hand out tasks to people." FontSize="12" Classes="sub" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Button>
+                                </StackPanel>
+
+                                <StackPanel x:Name="WelcomeStepJoin" VerticalAlignment="Center" IsVisible="False">
+                                    <Button Classes="link" HorizontalAlignment="Left" Margin="-4,0,0,10" Foreground="{DynamicResource SubTextBrush}" Click="WelcomeBack_Click">
+                                        <StackPanel Orientation="Horizontal" Spacing="4">
+                                            <local:Icon Data="{StaticResource I.Back}" Size="12"/>
+                                            <TextBlock Text="Back"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <TextBlock Text="Join your team" Classes="display" Margin="0,0,0,4"/>
+                                    <TextBlock Text="Enter the invite code your manager sent you." Classes="sub" Margin="0,0,0,14"/>
+                                    <ItemsControl ItemsSource="{Binding FoundTeams}" ItemTemplate="{StaticResource FoundTeamTemplate}"/>
+                                    <TextBox x:Name="WelcomeCode" Watermark="Invite code, e.g. K7Q2-9XMA" FontSize="15" KeyDown="WelcomeCode_KeyDown"/>
+                                    <Button Classes="primary" Content="Join team" Margin="0,12,0,0" Padding="18,11" HorizontalAlignment="Stretch" Click="WelcomeJoin_Click"/>
+                                    <TextBlock Text="{Binding JoinHelpText}" Classes="sub" FontSize="12" Margin="0,12,0,0"/>
+                                    <Button Classes="link" HorizontalAlignment="Left" Margin="-4,8,0,0" Content="Find the team folder myself…" Click="JoinTeam_Click"/>
+                                </StackPanel>
+
+                                <StackPanel x:Name="WelcomeStepCreate" VerticalAlignment="Center" IsVisible="False">
+                                    <Button Classes="link" HorizontalAlignment="Left" Margin="-4,0,0,10" Foreground="{DynamicResource SubTextBrush}" Click="WelcomeBack_Click">
+                                        <StackPanel Orientation="Horizontal" Spacing="4">
+                                            <local:Icon Data="{StaticResource I.Back}" Size="12"/>
+                                            <TextBlock Text="Back"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <TextBlock Text="Name your team" Classes="display" Margin="0,0,0,4"/>
+                                    <TextBlock Text="You'll be the manager. You can make others managers later." Classes="sub" Margin="0,0,0,14"/>
+                                    <TextBox x:Name="WelcomeTeamName" Watermark="e.g. Marketing" FontSize="15" KeyDown="WelcomeTeamName_KeyDown"/>
+                                    <Button Classes="primary" Content="Create team" Margin="0,12,0,0" Padding="18,11" HorizontalAlignment="Stretch" Click="WelcomeCreate_Click"/>
+                                    <TextBlock Text="{Binding CreateWhereText}" Classes="sub" FontSize="12" Margin="0,12,0,0"/>
+                                </StackPanel>
+                            </Panel>
+                        </ScrollViewer>
+                    </Panel>
+
+                    <!-- ═══ toast ═══ -->
+                    <Border x:Name="Toast" Grid.RowSpan="5" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="16,0,16,16"
+                            CornerRadius="12" Padding="14,10" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource LineBrush}"
+                            BorderThickness="1" Opacity="0" IsHitTestVisible="False" BoxShadow="0 2 16 0 #40000000">
+                        <Border.Transitions>
+                            <Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.2"/></Transitions>
+                        </Border.Transitions>
+                        <StackPanel Orientation="Horizontal">
+                            <local:Icon x:Name="ToastIcon" Data="{StaticResource I.Check}" Size="14" Margin="0,0,10,0" VerticalAlignment="Center"
+                                        Foreground="{DynamicResource AccentBrush}"/>
+                            <TextBlock x:Name="ToastText" FontSize="12.5" TextWrapping="Wrap" MaxWidth="230" VerticalAlignment="Center"/>
+                            <Button x:Name="ToastUndo" Classes="link" Content="Undo" Margin="12,0,0,0" Click="Undo_Click" IsVisible="False"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+                </Border>
+            </Border>
+        </Grid>
+
+        <!-- resize handles in the transparent margin -->
+        <Border Classes="resize" Tag="West" Width="10" HorizontalAlignment="Left" Margin="0,20" Cursor="SizeWestEast" PointerPressed="Resize_PointerPressed"/>
+        <Border Classes="resize" Tag="East" Width="10" HorizontalAlignment="Right" Margin="0,20" Cursor="SizeWestEast" PointerPressed="Resize_PointerPressed"/>
+        <Border Classes="resize" Tag="North" Height="10" VerticalAlignment="Top" Margin="20,0" Cursor="SizeNorthSouth" PointerPressed="Resize_PointerPressed"/>
+        <Border Classes="resize" Tag="South" Height="10" VerticalAlignment="Bottom" Margin="20,0" Cursor="SizeNorthSouth" PointerPressed="Resize_PointerPressed"/>
+        <Border Classes="resize" Tag="NorthWest" Width="20" Height="20" HorizontalAlignment="Left" VerticalAlignment="Top" Cursor="TopLeftCorner" PointerPressed="Resize_PointerPressed"/>
+        <Border Classes="resize" Tag="NorthEast" Width="20" Height="20" HorizontalAlignment="Right" VerticalAlignment="Top" Cursor="TopRightCorner" PointerPressed="Resize_PointerPressed"/>
+        <Border Classes="resize" Tag="SouthWest" Width="20" Height="20" HorizontalAlignment="Left" VerticalAlignment="Bottom" Cursor="BottomLeftCorner" PointerPressed="Resize_PointerPressed"/>
+        <Border Classes="resize" Tag="SouthEast" Width="20" Height="20" HorizontalAlignment="Right" VerticalAlignment="Bottom" Cursor="BottomRightCorner" PointerPressed="Resize_PointerPressed"/>
+    </Panel>
+</Window>
