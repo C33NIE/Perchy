@@ -1,0 +1,44 @@
+name: Release
+
+# Push a tag like v2.0.1 to build the installer + portable zip and create a DRAFT release.
+# Review the draft on GitHub, then click "Publish release".
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to build (e.g. 2.0.1) — makes a draft release tagged v<version>'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Work out version
+        id: ver
+        shell: pwsh
+        run: |
+          $v = if ('${{ github.event_name }}' -eq 'workflow_dispatch') { '${{ inputs.version }}' } else { '${{ github.ref_name }}'.TrimStart('v') }
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Version '$v' must look like 1.2.3" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Build installer and zip
+        shell: pwsh
+        run: ./tools/build-release.ps1 -Version '${{ steps.ver.outputs.version }}'
+
+      - name: Create draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = '${{ steps.ver.outputs.version }}'
+          gh release create "v$v" (Get-ChildItem dist/*).FullName `
+            --draft --title "TaskDock $v" --generate-notes --target '${{ github.sha }}'
