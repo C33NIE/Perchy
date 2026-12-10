@@ -1,82 +1,80 @@
 <p align="center"><img src="Assets/logo.png" width="96" alt="Perchy logo"></p>
 
-# Perchy
+<h1 align="center">Perchy</h1>
 
-A calm to-do board that lives on your desktop and stays on top of every app: **To do → Doing → Done**, always in view. Managers can send tasks straight onto their team's boards. Free for Windows and Mac.
+<p align="center"><b>Your to-do list, always in view.</b><br>
+A calm To do · Doing · Done board that sits on top of your other apps,<br>so your tasks never get buried under windows.</p>
+
+<p align="center"><a href="https://github.com/C33NIE/Perchy/releases/latest"><b>Download for Windows or Mac</b></a> · Free · No account needed</p>
 
 <p align="center"><img src="docs/screenshots/board.png" width="720" alt="The Perchy board: To do, Doing and Done columns"></p>
 
+## Why Perchy?
+
+Most to-do apps live in a tab you forget to open. Perchy perches in the corner of your screen, so what you need to do is right there while you work.
+
+- **Add a task in one line.** Type it and press Enter.
+- **Drag it across as you go.** From To do, to Doing, to Done.
+- **Stays on top**, or pin it behind your windows. It remembers where you put it.
+- **Easy on the eyes.** Eight calm themes, light and dark, and you can make it see-through.
+- **Works for small teams.** A manager can send a task straight onto someone's board.
+- **Private.** No sign-up, no account, and your tasks are never sent to us.
+
 ## Download
 
-Get the latest version from the [Releases page](https://github.com/C33NIE/Perchy/releases/latest).
+Get it from the [Releases page](https://github.com/C33NIE/Perchy/releases/latest).
 
-**Windows 10 / 11**
-- **Perchy-Setup-x.y.z.exe** — recommended. Installs just for you (no admin needed), adds a Start menu shortcut, and can open it when Windows starts.
-- **Perchy-x.y.z-portable.zip** — no install: unzip and run `Perchy.exe`.
-
-If Windows shows "Windows protected your PC", click **More info → Run anyway** (the app isn't code-signed yet).
+**Windows 10 or 11**
+- **Perchy-Setup-….exe** (recommended): installs just for you, no admin needed. It can open Perchy when Windows starts.
+- **Perchy-…-portable.zip**: no installing. Unzip it and run `Perchy.exe`.
+- If Windows says "Windows protected your PC", click **More info**, then **Run anyway**. (Perchy isn't code-signed yet.)
 
 **Mac (macOS 12 or later)**
-- **Perchy-x.y.z-mac-apple-silicon.dmg** for Macs with an M1/M2/M3/M4 chip, or **…-mac-intel.dmg** for older Intel Macs (Apple menu → About This Mac tells you which).
-- Open the .dmg and drag **Perchy** into **Applications**.
-- The first time only: open Perchy, click **Done** on the "Perchy Not Opened" message, then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. (Apple shows this for apps that aren't from the App Store or notarized yet.)
-- Perchy lives in the menu bar (the ✓ icon at the top of the screen) — click it to show or hide the board.
+- Pick the **…-mac-apple-silicon.dmg** for Macs with an M1, M2, M3 or M4 chip, or **…-mac-intel.dmg** for older Intel Macs. (Apple menu → **About This Mac** tells you which.)
+- Open the file and drag **Perchy** into **Applications**.
+- The first time only: open Perchy and click **Done** on the "Perchy Not Opened" message. Then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.
+- Perchy lives in the menu bar: click the ✓ icon at the top of your screen to show or hide it.
 
-Your tasks are kept when you update or uninstall. Windows and Mac people can be in the same team.
+Updating is easy: install the new version over the old one. Your tasks are kept.
 
-## Features
+## Using Perchy
 
-- **A simple board** — three columns: To do, Doing and Done. Drag a card across, or use its → button. Make the window narrow and it shows one column at a time.
-- **Always on top** — pin it over other apps, or unpin it to sit behind them. It remembers where you put it.
-- **Add in one line** — type, press Enter. While typing, one-click chips let you set **Today / Tomorrow**, **Important**, or (for managers) **For: someone**. **More…** adds a time or notes.
-- **Click any task to open it** and change the date, time or notes. Tick the circle when it's done.
-- Overdue tasks turn red and today's turn amber, and you get a reminder when a timed task is due.
-- Drag cards to reorder them; deleting has an Undo.
-- **Easy on the eyes** — 8 calm themes (Midnight, Daylight, Ocean, Sunset, Forest, Lavender, Mocha, Mint), plus adjustable transparency.
-- **Tray / menu-bar icon** — closing hides it there. On Windows press **Ctrl + Alt + N** from any app to add a task; on Mac press **⌘N** in Perchy.
+- **Add a task:** type in the box at the top and press Enter. Quick buttons appear while you type, for **Today**, **Tomorrow** and **Important**. **More…** adds a time or notes.
+- **Add a task from anywhere:** on Windows press **Ctrl + Alt + N** in any app. On a Mac press **⌘N** in Perchy.
+- **Move a task:** drag the card to another column, or click its → button.
+- **Finish a task:** tick the circle.
+- **Change a task:** click it to edit the date, time or notes.
+- **Reminders:** you get a notification when a timed task is due. Overdue tasks turn red and today's turn amber.
+- **Deleted something by mistake?** Click **Undo**.
+- **Close the window** and Perchy keeps running in the tray (Windows) or menu bar (Mac). Click the icon to bring it back.
+- **Small window?** Make it narrow and Perchy shows one column at a time, with tabs to switch.
 
-## Teams: managers assigning work
+## For small teams
 
-The first time you open the app it asks **How will you use it?** — *Just for me*, *My team uses it*, or *I manage a team*.
+Perchy's team feature is made for a handful of people working together, such as a small business, a studio, a club or a project group (roughly 2 to 15 people). It's simple on purpose: there's no admin console or permission settings like big-company tools have.
 
-**Managers**
-1. Choose *I manage a team* (or **Settings → Start a new team**) and type a team name. The team folder is created in your OneDrive, Google Drive or Dropbox automatically (you pick a folder if there's no OneDrive/Google Drive/Dropbox).
-2. In the team panel, click **Show folder** → right-click it → **Share** with your people.
-3. Click **Copy invite** and paste it into an email or chat. It contains an 8-character code like `K7Q2-9XMA`.
+A team is just a folder you already share in **OneDrive, Google Drive or Dropbox**. Perchy passes tasks through it, so nobody needs an account and there's nothing to pay for. Windows and Mac users can be on the same team.
 
-**Team members**
-1. Make sure the shared folder syncs to your computer (OneDrive: open the link → *Add shortcut to My files*).
-2. Choose *My team uses it* (or **Settings → Join your team**) and type the invite code — or just click **Join** if the team is listed.
+**If you're the manager**
+1. Open Perchy and choose **I manage a team** (or go to **Settings → Start a new team**). Give the team a name.
+2. In the team panel, click **Show folder**, then share that folder with your people from OneDrive, Google Drive or Dropbox.
+3. Click **Copy invite** and send it to them by email or chat. It includes a short code like `K7Q2-9XMA`.
 
-Perchy only uses that shared folder to pass tasks around, so there are no accounts, no server and nothing to pay for. Then a manager types a task, picks **For: Ali**, and presses Enter. It shows up on Ali's board marked **NEW**, with a notification. When Ali drags it to **Doing**, the manager sees **Working on it**; when Ali finishes it, it moves to **Done** on the manager's **Sent to team** board. People can decline a task, and managers can edit or cancel it.
+**If you're joining**
+1. Accept the shared folder so it syncs to your computer. (OneDrive: open the link and choose **Add shortcut to My files**.)
+2. Open Perchy and choose **My team uses it** (or go to **Settings → Join your team**), then type the invite code.
 
-<p align="center"><img src="docs/screenshots/assigned-task.png" width="400" alt="A manager's Sent to team board"> <img src="docs/screenshots/team.png" width="400" alt="Team panel with invite code"></p>
-<p align="center"><img src="docs/screenshots/themes.png" width="400" alt="Daylight theme"> <img src="docs/screenshots/settings.png" width="400" alt="Settings"></p>
+**Sending a task:** type it, click **For:** and pick a name, then press Enter. It appears on their board marked **New**, with a notification. You'll see **Working on it** when they move it to Doing, and **Done** when they finish. They can decline a task, and you can edit or cancel what you've sent.
 
-## Building
+<p align="center"><img src="docs/screenshots/assigned-task.png" width="400" alt="A manager's Sent to team board"> <img src="docs/screenshots/team.png" width="400" alt="The team panel with an invite code"></p>
+<p align="center"><img src="docs/screenshots/themes.png" width="400" alt="The Daylight theme"> <img src="docs/screenshots/settings.png" width="400" alt="Settings"></p>
 
-Perchy is one app for Windows and Mac: `Perchy.Desktop/` ([Avalonia](https://avaloniaui.net), .NET 8). `dotnet run --project Perchy.Desktop` runs it. On a Mac, `tools/build-mac.sh 2.2.0 arm64` makes `Perchy.app` and a .dmg in `dist/`. The task and team code lives in `Models/` and `Services/`.
+## Questions
 
-(The older Windows-only version, `DesktopDisplayBoard.csproj` on .NET Framework 4.8, is kept for reference and is no longer shipped. Both read the same data and team folders.)
+**Is it really free?** Yes. There are no ads, no subscription and no account.
 
-**Test**: `dotnet run --project Perchy.Tests -- <folder>` runs a manager-and-employee team test and saves screenshots.
-**Promo video**: `dotnet run --project Perchy.Tests -- <folder> --video`, then `python tools/make-video.py <folder> perchy.mp4` (needs Pillow and ffmpeg).
+**Where are my tasks saved?** Only on your own computer: `%LOCALAPPDATA%\DesktopDisplayBoard` on Windows and `~/Library/Application Support/Perchy` on a Mac. Team tasks also go into your shared team folder, and nowhere else.
 
-To make a Windows release locally (needs the .NET 8 SDK and [Inno Setup 6](https://jrsoftware.org/isinfo.php)):
+**What happens if I uninstall?** Your tasks stay on your computer, so if you install Perchy again later they'll still be there.
 
-```
-powershell -ExecutionPolicy Bypass -File tools\build-release.ps1 -Version 2.1.0
-```
-
-### Publishing a release
-
-Push a version tag and GitHub Actions builds the Windows installer, the portable zip and both Mac disk images (testing on a Mac along the way), then creates a **draft** release:
-
-```
-git tag v2.2.0
-git push origin v2.2.0
-```
-
-Check the draft on the Releases page, then click **Publish release**.
-
-Your data is stored in `%LOCALAPPDATA%\DesktopDisplayBoard` on Windows and `~/Library/Application Support/Perchy` on Mac. To regenerate the logo/icon run `tools\make-logo.ps1`.
+**Found a bug or have an idea?** [Open an issue](https://github.com/C33NIE/Perchy/issues). I'd love to hear what's missing.
