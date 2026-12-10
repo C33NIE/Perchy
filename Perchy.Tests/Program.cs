@@ -18,7 +18,7 @@ using Perchy;
 /// </summary>
 static class P
 {
-    static string Out;
+    internal static string Out;
     internal static void Pump(int ms = 200)
     {
         var end = DateTime.Now.AddMilliseconds(ms);
@@ -39,7 +39,7 @@ static class P
     }
     internal static T Get<T>(object o, string field) => (T)o.GetType().GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(o);
     internal static T Ctl<T>(Window w, string name) where T : Control => w.FindControl<T>(name);
-    static void Snap(Window w, string name)
+    internal static void Snap(Window w, string name)
     {
         Pump(400);
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
@@ -79,6 +79,7 @@ static class P
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
             .SetupWithoutStarting();
         if (args.Length > 1 && args[1] == "--video") return VideoShots.Run(Out, root, teamRoot);
+        if (args.Length > 1 && args[1] == "--join") return JoinTests.Run(root, teamRoot);
 
         // ── manager ──
         var boss = Open(Path.Combine(root, "boss"));
@@ -100,12 +101,24 @@ static class P
         var emp = Open(Path.Combine(root, "emp"));
         Ctl<TextBox>(emp, "WelcomeName").Text = "Ali Raza";
         Call(emp, "WelcomeDone_Click", null, null);
+        string notYet = Path.Combine(root, "NotSyncedYet"); Directory.CreateDirectory(notYet);
+        Environment.SetEnvironmentVariable("DDB_TEAM_SEARCH", notYet);
         Call(emp, "WelcomeMember_Click", null, null); Pump();
         Snap(emp, "e01_join");
+        // the shared folder hasn't synced to Ali's PC yet: Perchy should wait, then join by itself
         var jt = (Task<bool>)Call(emp, "JoinByCodeAsync", code.ToLowerInvariant().Replace("-", " "));
         Wait(jt);
         Call(emp, "FinishWelcome", true); Pump();
         var es = Get<BoardState>(emp, "_s");
+        bool waited = jt.Result && es.IsWaitingForTeam && !es.IsInTeam;
+        Call(emp, "OpenSettings_Click", null, null); Pump(400);
+        Snap(emp, "e01b_waiting");
+        Call(emp, "CloseOverlays"); Pump();
+        Environment.SetEnvironmentVariable("DDB_TEAM_SEARCH", teamRoot);   // the folder arrives
+        Wait((Task)Call(emp, "CheckPendingAsync"));
+        bool autoJoined = es.IsInTeam && !es.IsWaitingForTeam;
+        Console.WriteLine("pending join: waited=" + waited + " autoJoined=" + autoJoined);
+        Console.WriteLine("invite message:\n" + (string)Call(boss, "InviteMessage"));
         Console.WriteLine("emp joined=" + jt.Result + " inTeam=" + es.IsInTeam + " team=" + es.TeamName);
 
         // ── manager assigns from the quick-add bar ──
@@ -173,7 +186,7 @@ static class P
         emp.Width = 760; Pump(400);
         Snap(emp, "n03_wide");
 
-        bool ok = startedSeen && narrowOk && jt.Result && got.AssignedByName == "Sarah Khan" && bs.SentItems.Any(a => a.Status == AssignmentStatus.Done);
+        bool ok = startedSeen && narrowOk && jt.Result && waited && autoJoined && got.AssignedByName == "Sarah Khan" && bs.SentItems.Any(a => a.Status == AssignmentStatus.Done);
         Console.WriteLine(ok ? "PASS" : "FAIL");
         return ok ? 0 : 1;
     }

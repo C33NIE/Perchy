@@ -137,6 +137,59 @@ namespace DesktopDisplayBoard.Services
             return roots;
         }
 
+        /// <summary>Which drive (OneDrive, Google Drive, Dropbox…) a folder lives in, or null.</summary>
+        public static string DriveOf(string folder)
+        {
+            if (string.IsNullOrEmpty(folder)) return null;
+            string f = folder.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            foreach (var (path, label) in CloudRoots())
+                if (f.StartsWith(path.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                    return label;
+            return null;
+        }
+
+        /// <summary>The one thing a teammate does so a shared folder lands on their computer, for this drive.</summary>
+        public static string AddFolderStep(string drive)
+        {
+            drive ??= "";
+            if (drive.StartsWith("OneDrive", StringComparison.OrdinalIgnoreCase))
+                return "open the shared folder in OneDrive and click \u201cAdd shortcut to My files\u201d";
+            if (drive.StartsWith("Google", StringComparison.OrdinalIgnoreCase))
+                return "open the shared folder in Google Drive, right-click it and choose Organize \u2192 Add shortcut \u2192 My Drive";
+            if (drive.StartsWith("Dropbox", StringComparison.OrdinalIgnoreCase))
+                return "accept the shared folder in Dropbox so it's added to your Dropbox";
+            if (drive.StartsWith("Box", StringComparison.OrdinalIgnoreCase))
+                return "accept the shared folder in Box";
+            return "make sure the shared folder syncs to your computer";
+        }
+
+        /// <summary>Just the step left to do while Perchy waits for the folder, worded for the drives on this computer.</summary>
+        public static string WaitingHelp(string machine, IEnumerable<string> driveLabels = null)
+        {
+            var drives = (driveLabels ?? CloudRoots().Select(r => r.label)).Where(l => !l.StartsWith("Google shared"))
+                .Select(l => l.StartsWith("OneDrive") ? "OneDrive" : l).Distinct().ToList();
+            if (drives.Count == 0)
+                return $"Install your team's drive app (OneDrive, Google Drive or Dropbox) on this {machine} and sign in.";
+            if (drives.Count == 1)
+                return "If you haven't yet: " + AddFolderStep(drives[0]) + ".";
+            return "If you haven't yet, add the shared folder to your drive. " +
+                   string.Join(" ", drives.Select(d => d + ": " + AddFolderStep(d) + "."));
+        }
+
+        /// <summary>What a teammate needs to do before joining, worded for the drives on this computer.</summary>
+        public static string JoinHelp(string machine, IEnumerable<string> driveLabels = null)
+        {
+            var drives = (driveLabels ?? CloudRoots().Select(r => r.label)).Where(l => !l.StartsWith("Google shared"))
+                .Select(l => l.StartsWith("OneDrive") ? "OneDrive" : l).Distinct().ToList();
+            if (drives.Count == 0)
+                return $"First install your team's drive app (OneDrive, Google Drive or Dropbox) on this {machine} and sign in. Perchy finds the team folder through it.";
+            if (drives.Count == 1)
+                return $"Before you join: {AddFolderStep(drives[0])}. You can enter the code straight away; Perchy joins by itself once the folder arrives.";
+            return "Before you join, add the folder your manager shared to your drive. " +
+                   string.Join(" ", drives.Select(d => d + ": " + AddFolderStep(d) + ".")) +
+                   " Perchy joins by itself once the folder arrives.";
+        }
+
         /// <summary>Where a new team folder goes by default (work OneDrive first), or null if there's no cloud folder.</summary>
         public static (string path, string label)? DefaultCreateLocation()
         {

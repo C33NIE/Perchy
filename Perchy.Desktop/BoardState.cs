@@ -204,12 +204,17 @@ namespace Perchy
 
         public string StartupText => PlatformServices.StartupText;
         public string ShortcutTip => PlatformServices.ShortcutText;
-        public string JoinHelpText => PlatformServices.IsMac
-            ? "The team folder your manager shared needs to be on this Mac — open their share link in OneDrive, Google Drive or Dropbox and add it to your files."
-            : "The team folder your manager shared needs to be on this PC (for OneDrive: open their share link and choose “Add shortcut to My files”).";
-        public string ShareStepText => PlatformServices.IsMac
-            ? "Share the team folder with them (in Finder: right-click it → Share)."
-            : "Share the team folder with them (right-click it → Share).";
+        /// <summary>Worded for the drives found on this computer (set when the join screens open).</summary>
+        public string JoinHelpText { get; set; } = "";
+        public string WaitingHelpText { get; set; } = "";
+        public bool IsWaitingForTeam => Team == null && !string.IsNullOrEmpty(Settings?.PendingTeamCode);
+        public string WaitingText => "Waiting for the team folder for code " + TeamService.FormatCode(Settings?.PendingTeamCode) +
+                                     " to arrive on this " + PlatformServices.MachineText + ". Perchy will join by itself as soon as it does.";
+        public string ShareLink => TeamInfo?.ShareLink ?? "";
+        /// <summary>The drive the team folder lives in (set when the team opens).</summary>
+        public string TeamDrive { get; set; } = "";
+        public string ShareStepText => "Share the team folder with them" + (string.IsNullOrEmpty(TeamDrive) ? "" : " in " + TeamDrive.Replace(" (work)", "")) +
+                                       ": click Show folder, right-click it → Share, and add their emails.";
 
         public void BuildThemeChoices()
         {

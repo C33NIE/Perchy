@@ -8,7 +8,7 @@
     <AssemblyName>Perchy</AssemblyName>
     <RootNamespace>Perchy</RootNamespace>
     <ApplicationIcon>..\Assets\logo.ico</ApplicationIcon>
-    <Version>2.3.0</Version>
+    <Version>2.3.1</Version>
     <InformationalVersion>2.2.0</InformationalVersion>
     <Company>Muhammad Yaseen Raja</Company>
     <Product>Perchy</Product>

@@ -797,6 +797,15 @@
                                         <Border CornerRadius="12" Background="{DynamicResource CardBrush}" Padding="12">
                                             <StackPanel>
                                                 <StackPanel IsVisible="{Binding !IsInTeam}">
+                                                    <Border CornerRadius="10" Background="{DynamicResource AccentSoftBrush}" Padding="10,8" Margin="0,0,0,12"
+                                                            IsVisible="{Binding IsWaitingForTeam}">
+                                                        <StackPanel>
+                                                            <TextBlock Text="JOINING YOUR TEAM" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
+                                                            <TextBlock Text="{Binding WaitingText}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                                            <TextBlock Text="{Binding WaitingHelpText}" FontSize="11.5" Classes="sub" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                                            <Button Classes="link" HorizontalAlignment="Left" Margin="-4,4,0,0" Content="Stop waiting" Click="StopWaiting_Click"/>
+                                                        </StackPanel>
+                                                    </Border>
                                                     <TextBlock Classes="sub" Text="With a team, your manager can put tasks straight onto your board."/>
                                                     <TextBlock Text="Join your team" FontSize="13" FontWeight="SemiBold" Margin="0,12,0,6"/>
                                                     <ItemsControl ItemsSource="{Binding FoundTeams}" ItemTemplate="{StaticResource FoundTeamTemplate}"/>
@@ -804,6 +813,8 @@
                                                         <TextBox x:Name="JoinCodeBox" Watermark="Invite code, e.g. K7Q2-9XMA" KeyDown="JoinCodeBox_KeyDown"/>
                                                         <Button Grid.Column="1" Classes="primary" Padding="14,7" Margin="8,0,0,0" Content="Join" Click="JoinByCode_Click"/>
                                                     </Grid>
+                                                    <TextBlock Text="{Binding JoinHelpText}" FontSize="11.5" Classes="sub" TextWrapping="Wrap" Margin="0,6,0,0"
+                                                               IsVisible="{Binding !IsWaitingForTeam}"/>
                                                     <Button Classes="link" HorizontalAlignment="Left" Margin="-4,6,0,0" Content="Or find the team folder myself…" Click="JoinTeam_Click"/>
                                                     <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,12"/>
                                                     <TextBlock Text="Start a new team" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,6"/>
@@ -828,7 +839,7 @@
                                         <TextBlock FontSize="12.5" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" LineHeight="20">
                                             <Run Text="{Binding ShortcutTip}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/><Run Text="  jump to the add box"/><LineBreak/>
                                             <Run Text="Click" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/><Run Text="  a task to change it or add notes"/><LineBreak/>
-                                            <Run Text="Drag" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/><Run Text="  a card between To do, Doing and Done"/><LineBreak/>
+                                            <Run Text="Drag" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/><Run Text="  a task up to Now, or back down to Next"/><LineBreak/>
                                             <Run Text="!Call Sam tomorrow" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/><Run Text="  important + due tomorrow"/>
                                         </TextBlock>
 
@@ -864,12 +875,16 @@
                                 <Border Grid.Row="2" CornerRadius="12" Background="{DynamicResource CardBrush}" Padding="12" Margin="0,10,0,0">
                                     <StackPanel>
                                         <TextBlock FontSize="13" FontWeight="SemiBold" Text="Invite people in 2 steps"/>
-                                        <TextBlock FontSize="12" Classes="sub" Margin="0,6,0,0">
+                                        <TextBlock FontSize="12" Classes="sub" Margin="0,6,0,0" TextWrapping="Wrap">
                                             <Run Text="1. " FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/><Run Text="{Binding ShareStepText}"/>
                                         </TextBlock>
-                                        <TextBlock FontSize="12" Classes="sub" Margin="0,4,0,0">
-                                            <Run Text="2. " FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/><Run Text="Send them the invite — they paste the code into Perchy."/>
+                                        <TextBlock FontSize="12" Classes="sub" Margin="0,4,0,0" TextWrapping="Wrap">
+                                            <Run Text="2. " FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/><Run Text="Copy the invite and send it. It tells them exactly what to click, and Perchy joins by itself."/>
                                         </TextBlock>
+                                        <TextBox x:Name="ShareLinkBox" Margin="0,10,0,0" FontSize="12" IsVisible="{Binding IsManager}"
+                                                 Watermark="Paste the folder's share link (optional)"
+                                                 ToolTip.Tip="When you share the folder, your drive gives you a link. Paste it here and it goes into every invite."
+                                                 LostFocus="ShareLinkBox_LostFocus" KeyDown="ShareLinkBox_KeyDown"/>
                                         <Border CornerRadius="10" Background="{DynamicResource AccentSoftBrush}" Padding="10,8" Margin="0,10,0,10"
                                                 IsVisible="{Binding HasInviteCode}">
                                             <StackPanel>

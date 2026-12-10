@@ -13,6 +13,8 @@ namespace DesktopDisplayBoard.Models
         public string Name { get; set; } = "My team";
         public List<string> ManagerIds { get; set; } = new List<string>();
         public DateTime CreatedAt { get; set; } = DateTime.Now;
+        /// <summary>The drive's share link for the team folder, pasted in by a manager; goes into the invite.</summary>
+        public string ShareLink { get; set; }
     }
 
     /// <summary>members/&lt;id&gt;.xml — each person writes only their own file.</summary>

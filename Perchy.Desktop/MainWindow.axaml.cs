@@ -140,7 +140,11 @@ namespace Perchy
                 if (_s.Team != null) await StartTeamAsync();
                 else ShowToast("Can't reach your team folder right now. Your own tasks still work.", "I.Warn");
             }
-            else _ = RefreshFoundTeamsAsync();
+            else
+            {
+                _ = RefreshFoundTeamsAsync();
+                if (_s.IsWaitingForTeam) StartPendingWatch();
+            }
             _s.Refresh();
 
             string snap = Environment.GetEnvironmentVariable("PERCHY_SNAPSHOT");
@@ -1090,6 +1094,7 @@ namespace Perchy
                 return info;
             }) ?? new TeamInfo();
             _s.FoundTeams.Clear();
+            _s.TeamDrive = await Task.Run(() => TeamService.DriveOf(team.Folder)) ?? "";
             SendHeartbeat();
             StartWatcher();
             _syncTimer.Start();
@@ -1383,6 +1388,8 @@ namespace Perchy
             if (team == null) { ShowToast("Can't open that team folder.", "I.Warn"); return false; }
             _s.Team = team;
             Settings.TeamFolder = folder;
+            Settings.PendingTeamCode = null;
+            _pendingTimer?.Stop();
             SaveSettings();
             await StartTeamAsync();
             CloseOverlays();
@@ -1404,31 +1411,88 @@ namespace Perchy
             }
             if (match == null)
             {
-                ShowToast($"Couldn't find that team on this {PlatformServices.MachineText} yet. Make sure the folder your manager shared is synced here, then try again.", "I.Info");
-                return false;
+                // the folder hasn't synced here yet: remember the code and keep looking
+                Settings.PendingTeamCode = id;
+                SaveSettings();
+                StartPendingWatch();
+                _s.Refresh();
+                ShowToast("Got it. Perchy will join your team as soon as the shared folder arrives on this " + PlatformServices.MachineText + ".", "I.People");
+                return true;
             }
             return await JoinFolderAsync(match.Folder);
         }
 
+        private DispatcherTimer _pendingTimer;
+        private bool _pendingBusy;
+
+        /// <summary>Checks every 15 seconds whether the team folder for the pending invite code has synced here.</summary>
+        private void StartPendingWatch()
+        {
+            if (_pendingTimer == null)
+            {
+                _pendingTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
+                _pendingTimer.Tick += async (s, e) => await CheckPendingAsync();
+            }
+            _pendingTimer.Start();
+        }
+
+        internal async Task CheckPendingAsync()
+        {
+            string id = Settings.PendingTeamCode;
+            if (_s.Team != null || string.IsNullOrEmpty(id)) { _pendingTimer?.Stop(); return; }
+            if (_pendingBusy) return;
+            _pendingBusy = true;
+            try
+            {
+                var all = await Task.Run(() => { try { return TeamService.FindTeams(); } catch { return new List<FoundTeam>(); } });
+                var match = all.FirstOrDefault(t => t.TeamId == id);
+                if (match != null && Settings.PendingTeamCode == id) await JoinFolderAsync(match.Folder);
+            }
+            finally { _pendingBusy = false; }
+        }
+
+        private void StopWaiting_Click(object sender, RoutedEventArgs e)
+        {
+            Settings.PendingTeamCode = null;
+            _pendingTimer?.Stop();
+            SaveSettings();
+            _s.Refresh();
+        }
+
         private async Task RefreshFoundTeamsAsync()
         {
+            string machine = PlatformServices.MachineText;
+            _s.JoinHelpText = await Task.Run(() => { try { return TeamService.JoinHelp(machine); } catch { return ""; } });
+            _s.WaitingHelpText = await Task.Run(() => { try { return TeamService.WaitingHelp(machine); } catch { return ""; } });
+            _s.Refresh();
             var found = await Task.Run(() => { try { return TeamService.FindTeams(); } catch { return new List<FoundTeam>(); } });
             _s.FoundTeams.Clear();
             if (_s.Team != null) return;
             foreach (var t in found) _s.FoundTeams.Add(t);
         }
 
+        /// <summary>The whole invite, ready to paste into a chat or email.</summary>
+        internal string InviteMessage()
+        {
+            SaveShareLink();
+            string folderName = Path.GetFileName(_s.TeamFolder.TrimEnd(Path.DirectorySeparatorChar));
+            string drive = string.IsNullOrEmpty(_s.TeamDrive) ? null : _s.TeamDrive.Replace(" (work)", "");
+            string nl = Environment.NewLine;
+            string step1 = string.IsNullOrWhiteSpace(_s.ShareLink)
+                ? "1. I've shared the folder “" + folderName + "” with you" + (drive != null ? " in " + drive : "") + ". " +
+                  Capital(TeamService.AddFolderStep(drive)) + "."
+                : "1. Open this link, then " + TeamService.AddFolderStep(drive) + ":" + nl + "   " + _s.ShareLink.Trim();
+            return
+                "Join my team “" + _s.TeamName + "” on Perchy so I can send you tasks." + nl + nl +
+                step1 + nl +
+                "2. Install Perchy: https://github.com/C33NIE/Perchy/releases/latest" + nl +
+                "3. In Perchy, choose “My team uses it” (or Settings → Join your team) and enter: " + _s.InviteCode + nl + nl +
+                "That's it. Perchy joins the team by itself once the folder has synced." + nl;
+        }
+
         private async void CopyInvite_Click(object sender, RoutedEventArgs e)
         {
-            string folderName = Path.GetFileName(_s.TeamFolder.TrimEnd(Path.DirectorySeparatorChar));
-            string nl = Environment.NewLine;
-            string message =
-                "Join our team “" + _s.TeamName + "” on Perchy so I can send you tasks:" + nl + nl +
-                "1. Open the shared folder “" + folderName + "” I sent you and make sure it syncs to your computer " +
-                "(OneDrive: choose “Add shortcut to My files”; Google Drive and Dropbox sync it automatically)." + nl +
-                "2. Get Perchy for Windows or Mac: https://github.com/C33NIE/Perchy/releases/latest" + nl +
-                "3. Open Perchy → Settings → Join your team, and enter this code:" + nl + nl +
-                "    " + _s.InviteCode + nl;
+            string message = InviteMessage();
             try
             {
                 await Clipboard.SetTextAsync(message);
@@ -1451,9 +1515,35 @@ namespace Perchy
             });
         }
 
+        private static string Capital(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpper(s[0]) + s.Substring(1);
+
+        /// <summary>Saves the share link a manager pasted, so it goes into every invite (for all managers).</summary>
+        private void SaveShareLink()
+        {
+            if (_s.Team == null || !_s.IsManager || ShareLinkBox == null) return;
+            string link = (ShareLinkBox.Text ?? "").Trim();
+            if (link == (_s.TeamInfo?.ShareLink ?? "")) return;
+            try
+            {
+                var info = _s.Team.LoadTeam() ?? _s.TeamInfo;
+                info.ShareLink = link;
+                _s.Team.SaveTeam(info);
+                _s.TeamInfo.ShareLink = link;
+            }
+            catch { }
+        }
+
+        private void ShareLinkBox_LostFocus(object sender, RoutedEventArgs e) => SaveShareLink();
+
+        private void ShareLinkBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter) { SaveShareLink(); ShowToast("Link saved, it'll go in your invites", "I.Check"); e.Handled = true; }
+        }
+
         private void OpenTeam_Click(object sender, RoutedEventArgs e)
         {
             CloseOverlays();
+            ShareLinkBox.Text = _s.ShareLink;
             _ = SyncTeamAsync();
             ShowOverlay(TeamOverlay);
         }
