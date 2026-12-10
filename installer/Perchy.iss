@@ -36,8 +36,9 @@ Compression=lzma2/max
 SolidCompression=yes
 MinVersion=10.0
 ; Close a running copy before installing/updating.
-AppMutex=DesktopDisplayBoard.Running
-CloseApplications=yes
+; Perchy lives in the tray all day, so it is usually open during an update.
+; [Code] below quits it first (it saves after every change, so nothing is lost).
+CloseApplications=force
 RestartApplications=no
 
 [InstallDelete]
@@ -74,3 +75,24 @@ Filename: "{app}\{#AppExe}"; Description: "Open Perchy now"; Flags: nowait posti
 
 ; Tasks and settings live in %LOCALAPPDATA%\DesktopDisplayBoard and are kept on uninstall,
 ; so reinstalling or upgrading never loses anyone's list.
+
+[Code]
+procedure QuitPerchy();
+var
+  rc: Integer;
+begin
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM Perchy.exe /T', '', SW_HIDE, ewWaitUntilTerminated, rc);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM TaskDock.exe /T', '', SW_HIDE, ewWaitUntilTerminated, rc);
+  Sleep(700);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  QuitPerchy();
+  Result := '';
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then QuitPerchy();
+end;
