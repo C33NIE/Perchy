@@ -34,8 +34,7 @@ namespace Perchy
         public ObservableCollection<Assignment> SentDoing { get; } = new ObservableCollection<Assignment>();
         public ObservableCollection<Assignment> SentDone { get; } = new ObservableCollection<Assignment>();
 
-        /// <summary>Which column is shown when the window is too narrow for all three (0 to do, 1 doing, 2 done).</summary>
-        public int NarrowColumn;
+        /// <summary>Wide windows put Next beside Now; narrow ones stack Now, Next and Done.</summary>
         public bool IsWide = true;
         public ObservableCollection<TeamMember> Members { get; } = new ObservableCollection<TeamMember>();
         public ObservableCollection<FoundTeam> FoundTeams { get; } = new ObservableCollection<FoundTeam>();
@@ -99,6 +98,18 @@ namespace Perchy
         }
 
         public string DateTitle => DateTime.Now.ToString("ddd d MMM", CultureInfo.CurrentCulture);
+        public string DayName => DateTime.Now.ToString("dddd", CultureInfo.CurrentCulture);
+        public string DateLine => DateTime.Now.ToString("d MMMM", CultureInfo.CurrentCulture) + (IsWide ? " · " + Greeting : "");
+
+        // ── today's progress (the ring in the header) ──
+        public int DoneToday => CompletedTasks.Count(t => t.CompletedAt.HasValue && t.CompletedAt.Value.Date == DateTime.Today);
+        public int TodayTotal => DoneToday + CurrentTasks.Count;
+        public double ProgressSweep => TodayTotal == 0 ? 0 : Math.Max(0.001, 359.99 * DoneToday / TodayTotal);
+        public bool HasProgress => IsMineTab && TodayTotal > 0;
+        public string ProgressShort => $"{DoneToday}/{TodayTotal}";
+        public string ProgressTip => CurrentTasks.Count == 0 && DoneToday > 0
+            ? "Everything's done for today"
+            : $"{DoneToday} of {TodayTotal} done today";
         public string VersionText => "Perchy " + (Assembly.GetExecutingAssembly()
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "").Split('+')[0];
 
@@ -113,29 +124,30 @@ namespace Perchy
         public int TodoCount => IsMineTab ? TodoTasks.Count : SentWaiting.Count;
         public int DoingCount => IsMineTab ? DoingTasks.Count : SentDoing.Count;
         public int DoneCount => IsMineTab ? CompletedTasks.Count : SentDone.Count;
-        public string TodoTitle => IsMineTab ? "To do" : "Waiting";
-        public string DoingTitle => IsMineTab ? "Doing" : "Working on it";
+        public string TodoTitle => IsMineTab ? "Next" : "Waiting";
+        public string DoingTitle => IsMineTab ? "Now" : "Working on it";
         public string DoneTitle => "Done";
+        public string TodoLabel => TodoTitle.ToUpperInvariant();
+        public string DoingLabel => DoingTitle.ToUpperInvariant();
+        public string DoneLabel => DoneTitle.ToUpperInvariant();
+        public bool ManyDoing => DoingCount > 1;
+        /// <summary>The Done list folds away to one line unless it's open (wide windows always show it).</summary>
+        public bool DoneOpen => IsWide || (Settings?.DoneOpen ?? false);
+        public bool ShowDoneItems => DoneOpen && DoneCount > 0;
+        public bool CanToggleDone => !IsWide && DoneCount > 0;
+        public string DoneToggleText => DoneOpen ? "Hide" : "Show";
         public bool TodoEmpty => TodoCount == 0;
         public bool DoingEmpty => DoingCount == 0;
         public bool DoneEmpty => DoneCount == 0;
         public string TodoEmptyText => IsMineTab
             ? (HasAnyTasks ? "All clear. Nice work!" : "Type a task above and press Enter.")
             : "Tasks you send appear here.";
-        public string DoingEmptyText => IsMineTab ? "Drag a task here when you start it." : "Nobody has started one yet.";
+        public string DoingEmptyText => IsMineTab
+            ? (TodoTasks.Count > 0 ? "What are you working on? Drag a task up here." : "Nothing on the go.")
+            : "Nobody has started one yet.";
         public string DoneEmptyText => IsMineTab ? "Tick a task to finish it." : "Finished tasks show up here.";
         public bool CanClearDone => IsMineTab && CompletedTasks.Count > 0;
-
-        public bool ShowTodoColumn => IsWide || NarrowColumn == 0;
-        public bool ShowDoingColumn => IsWide || NarrowColumn == 1;
-        public bool ShowDoneColumn => IsWide || NarrowColumn == 2;
-        public bool IsNarrow => !IsWide;
-        public bool NarrowTodo => NarrowColumn == 0;
-        public bool NarrowDoing => NarrowColumn == 1;
-        public bool NarrowDone => NarrowColumn == 2;
-        public string NarrowTodoText => $"{TodoTitle}  {TodoCount}";
-        public string NarrowDoingText => $"{DoingTitle}  {DoingCount}";
-        public string NarrowDoneText => $"{DoneTitle}  {DoneCount}";
+        public bool CanClearDoneNow => CanClearDone && DoneOpen;
 
         public string EmptyTitle => HasCompletedTasks ? "All clear — nice work!" : "Nothing on your list";
         public string EmptySubtitle => HasCompletedTasks
@@ -187,6 +199,7 @@ namespace Perchy
             : "You'll choose a shared folder for it — e.g. in OneDrive, Google Drive, Dropbox or a network drive.";
 
         public bool IsPinned => Pinned;
+        public bool CanFade => DeskAware.Supported;
         public string PinTooltip => Pinned ? "Pinned on top of other apps — click to unpin" : "Click to keep on top of other apps";
 
         public string StartupText => PlatformServices.StartupText;

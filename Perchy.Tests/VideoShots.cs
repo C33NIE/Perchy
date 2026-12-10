@@ -110,7 +110,7 @@ static class VideoShots
             new TaskItem { Title = "Book flights for the offsite", DueDate = today.AddDays(toFriday) },
             new TaskItem { Title = "Review Maya's homepage design" },
             newsletter,
-            new TaskItem { Title = "Plan the team lunch", IsDoing = true, DueDate = today.AddDays(1) },
+            new TaskItem { Title = "Plan the team lunch", DueDate = today.AddDays(1) },
             new TaskItem { Title = "Reply to the landlord", IsDone = true, CompletedAt = DateTime.Now.AddHours(-2) },
             new TaskItem { Title = "Renew the domain", IsDone = true, CompletedAt = DateTime.Now.AddHours(-5) });
         Board(bs,
@@ -125,8 +125,11 @@ static class VideoShots
         MakeHiRes(emp);
         MakeHiRes(boss);
 
-        // 1. the board
+        // 1. the board (slim, and wide)
         Frame(emp, "board");
+        emp.Width = 1520; P.Pump(400);
+        Frame(emp, "board_wide");
+        emp.Width = 800; P.Pump(400);
 
         // 2. typing a task
         var box = P.Ctl<TextBox>(emp, "QuickAddBox");
@@ -174,7 +177,7 @@ static class VideoShots
         P.Call(emp, "CloseOverlays");
 
         // 6. themes
-        foreach (var th in new[] { "Daylight", "Forest", "Lavender", "Ocean", "Midnight" })
+        foreach (var th in new[] { "Daylight", "Retro", "Notebook", "Forest", "Midnight" })
         {
             P.Call(emp, "ApplyTheme", th, false);
             P.Call(emp, "HideToast");

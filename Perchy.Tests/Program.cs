@@ -156,19 +156,22 @@ static class P
         Call(emp, "CloseOverlays");
         es.CurrentTasks.Insert(0, new TaskItem { Title = "Overdue example", DueDate = DateTime.Today.AddDays(-1) });
         es.CurrentTasks.Insert(0, new TaskItem { Title = "Call the printer at 3pm", DueDate = DateTime.Today.AddHours(15), HasTime = true, IsImportant = true, Notes = "Ask about the proofs" });
-        foreach (var th in new[] { "Daylight", "Ocean", "Lavender", "Midnight" })
+        foreach (var th in new[] { "Daylight", "Ocean", "Lavender", "Retro", "Notebook", "Midnight" })
         {
             Call(emp, "ApplyTheme", th, false); Pump();
             Snap(emp, "t_" + th);
         }
-        // narrow window shows one column at a time
-        emp.Width = 360; Pump(500);
-        Snap(emp, "n01_narrow");
-        Call(emp, "ShowColumn", 2); Pump(300);
-        Snap(emp, "n02_narrow_done");
-        Console.WriteLine("narrow: wide=" + es.IsWide + " column=" + es.NarrowColumn);
-        bool narrowOk = !es.IsWide && es.NarrowColumn == 2;
+        // a slim window stacks Now / Next / Done; Done folds open
+        emp.Width = 400; Pump(500);
+        Snap(emp, "n01_slim");
+        bool foldedAtFirst = !es.DoneOpen;
+        Call(emp, "ToggleDone"); Pump(300);
+        Snap(emp, "n02_slim_done_open");
+        Console.WriteLine("slim: wide=" + es.IsWide + " doneOpen=" + es.DoneOpen);
+        bool narrowOk = !es.IsWide && foldedAtFirst && es.DoneOpen;
+        Call(emp, "ToggleDone"); Pump(200);
         emp.Width = 760; Pump(400);
+        Snap(emp, "n03_wide");
 
         bool ok = startedSeen && narrowOk && jt.Result && got.AssignedByName == "Sarah Khan" && bs.SentItems.Any(a => a.Status == AssignmentStatus.Done);
         Console.WriteLine(ok ? "PASS" : "FAIL");
