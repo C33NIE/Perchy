@@ -81,3 +81,7 @@ A team is just a folder you already share in **OneDrive, Google Drive or Dropbox
 **What happens if I uninstall?** Your tasks stay on your computer, so if you install Perchy again later they'll still be there.
 
 **Found a bug or have an idea?** [Open an issue](https://github.com/C33NIE/Perchy/issues). I'd love to hear what's missing.
+
+## License
+
+Perchy is free and open source under the [MIT License](LICENSE).
