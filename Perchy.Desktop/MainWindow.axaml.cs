@@ -72,18 +72,21 @@ namespace Perchy
             if (string.IsNullOrEmpty(Settings.UserId)) Settings.UserId = Guid.NewGuid().ToString("N");
             Settings.KnownAssignmentIds ??= new List<string>();
             Settings.HiddenSentIds ??= new List<string>();
-            if (Settings.BoardVersion < 2)
+            if (Settings.BoardVersion < 3)
             {
-                // 2.2 turned the list into a board with columns: give older windows room for them once
-                if (Settings.Width < 600) { Settings.Width = 760; Settings.Left = double.NaN; Settings.Top = double.NaN; }
-                Settings.Height = Math.Max(Settings.Height, 500);
-                Settings.BoardVersion = 2;
+                // 2.3 stacks Now / Next / Done: a slim, tall window that sits out of the way. Resize older ones once,
+                // and let Perchy find a free spot for it.
+                Settings.Width = 400;
+                Settings.Height = Math.Max(Settings.Height, 600);
+                Settings.Left = double.NaN; Settings.Top = double.NaN;
+                Settings.BoardVersion = 3;
             }
 
             ThemeManager.Apply(Settings.Theme);
             _s.BuildThemeChoices();
 
             InitializeComponent();
+            ApplyLookClasses();
             DataContext = _s;
             try { Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://Perchy/Assets/logo.ico"))); } catch { }
 
@@ -114,6 +117,7 @@ namespace Perchy
             QuickAddBox.TextChanged += (s, e) => UpdateQuickOptions();
             Root.SizeChanged += (s, e) => UpdateBoardLayout();
             _s.SyncColumns();
+            StartDeskWatch();
         }
 
         private async void OnOpened(object sender, EventArgs e)
@@ -171,11 +175,109 @@ namespace Perchy
                             Screens.All.Any(s => s.WorkingArea.Contains(new PixelPoint((int)left + 100, (int)top + 30)));
             if (!onScreen)
             {
-                var wa = screen.WorkingArea; // top-right corner of the main screen
-                left = wa.Right - (Width + 4) * sc;
-                top = wa.Y + 4 * sc;
+                var spot = FreeSpot();
+                left = spot.X; top = spot.Y;
             }
             Position = new PixelPoint((int)left, (int)top);
+        }
+
+        /// <summary>The emptiest corner: on a second screen if there is one, else the least covered corner of this one.</summary>
+        private PixelPoint FreeSpot()
+        {
+            var all = Screens.All;
+            var primary = Screens.Primary ?? all.First();
+            var target = all.Count > 1 ? all.First(s => !s.IsPrimary) : primary;
+            double sc = target.Scaling;
+            var size = new PixelSize((int)(Width * sc), (int)(Height * sc));
+            var screens = all.Select(s => (s.WorkingArea, s.IsPrimary)).ToList();
+            var windows = DeskAware.OtherWindows(TryGetPlatformHandle()?.Handle ?? IntPtr.Zero);
+            return DeskAware.FreeSpot(screens, size, (int)(-8 * sc), windows); // the shell sits 12px inside the window, so it lands ~4px from the edge
+        }
+
+        /// <summary>Tray menu / settings: hop to the emptiest corner now.</summary>
+        public void MoveToFreeSpot()
+        {
+            Position = FreeSpot();
+            RememberBounds();
+            SaveSettings();
+        }
+
+        private void FreeSpot_Click(object sender, RoutedEventArgs e)
+        {
+            MoveToFreeSpot();
+            ShowToast("Moved to the emptiest spot I could find.", "I.Check");
+        }
+
+        // ═══ fade while you work under it (Windows) ═══════════════════════
+
+        private DispatcherTimer _deskTimer, _fadeAnim;
+        private bool _faded, _awake;
+        private PixelPoint _lastCursor;
+        private DateTime _restSince;
+        private const double FadedOpacity = 0.28;
+
+        private void StartDeskWatch()
+        {
+            if (!DeskAware.Supported) return;
+            _deskTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(90) };
+            _deskTimer.Tick += (s, e) => DeskTick();
+            _deskTimer.Start();
+        }
+
+        private void DeskTick()
+        {
+            var handle = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+            if (handle == IntPtr.Zero || !IsVisible || WindowState != WindowState.Normal || !Settings.FadeWhenBusy || !Topmost
+                || _isDragging || AnyOverlayOpen() || WelcomeOverlay.IsVisible || DeskAware.PerchyIsActive())
+            {
+                _awake = false;
+                SetFaded(false, handle);
+                return;
+            }
+            // the visible board, without the transparent shadow margin around it
+            double sc = RenderScaling;
+            int m = (int)(12 * sc);
+            var mine = new PixelRect(Position.X + m, Position.Y + m,
+                                     Math.Max(1, (int)(Bounds.Width * sc) - 2 * m), Math.Max(1, (int)(Bounds.Height * sc) - 2 * m));
+            var cur = DeskAware.Cursor() ?? new PixelPoint(-99999, -99999);
+
+            // resting the mouse on Perchy for a moment brings it back
+            if (mine.Contains(cur))
+            {
+                if (Math.Abs(cur.X - _lastCursor.X) > 3 || Math.Abs(cur.Y - _lastCursor.Y) > 3) _restSince = DateTime.UtcNow;
+                else if ((DateTime.UtcNow - _restSince).TotalMilliseconds > 380) _awake = true;
+            }
+            else
+            {
+                int g = (int)(10 * sc);
+                if (!new PixelRect(mine.X - g, mine.Y - g, mine.Width + 2 * g, mine.Height + 2 * g).Contains(cur)) _awake = false;
+            }
+            _lastCursor = cur;
+
+            SetFaded(!_awake && DeskAware.ForegroundOverlaps(handle, mine), handle);
+        }
+
+        private void SetFaded(bool faded, IntPtr handle)
+        {
+            if (faded == _faded) return;
+            _faded = faded;
+            DeskAware.SetClickThrough(handle, faded);
+            double target = faded ? FadedOpacity : Clamp(Settings.WindowOpacity, 0.6, 1.0);
+            _fadeAnim?.Stop();
+            _fadeAnim = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+            _fadeAnim.Tick += (s, e) =>
+            {
+                double step = faded ? 0.07 : 0.12; // fade out gently, come back quickly
+                Opacity = Opacity < target ? Math.Min(target, Opacity + step) : Math.Max(target, Opacity - step);
+                if (Math.Abs(Opacity - target) < 0.001) _fadeAnim.Stop();
+            };
+            _fadeAnim.Start();
+        }
+
+        private void FadeSwitch_Click(object sender, RoutedEventArgs e)
+        {
+            Settings.FadeWhenBusy = FadeSwitch.IsChecked == true;
+            SaveSettings();
         }
 
         private void RememberBounds()
@@ -448,7 +550,6 @@ namespace Perchy
             else
             {
                 ShowMineTab();
-                ShowColumn(0);
                 _s.CurrentTasks.Insert(0, new TaskItem { Title = text, DueDate = due, IsImportant = important });
                 SaveTasks();
                 TodoScroll.Offset = new Vector(0, 0);
@@ -477,9 +578,9 @@ namespace Perchy
             if (task == null || !(sender is Control c)) return;
             var menu = new MenuFlyout();
             menu.Items.Add(MenuItemFor("Edit", () => OpenEditorForTask(task)));
-            if (task.IsDone || task.IsDoing) menu.Items.Add(MenuItemFor("Move to To do", () => MoveTask(task, 0, int.MaxValue)));
-            if (!task.IsDoing) menu.Items.Add(MenuItemFor("Move to Doing", () => MoveTask(task, 1, int.MaxValue)));
-            if (!task.IsDone) menu.Items.Add(MenuItemFor("Move to Done", () => CompleteTask(task, true)));
+            if (!task.IsDoing && !task.IsDone) menu.Items.Add(MenuItemFor("Start it now", () => MoveTask(task, 1, int.MaxValue)));
+            if (task.IsDone || task.IsDoing) menu.Items.Add(MenuItemFor("Move back to Next", () => MoveTask(task, 0, int.MaxValue)));
+            if (!task.IsDone) menu.Items.Add(MenuItemFor("Mark as done", () => CompleteTask(task, true)));
             menu.Items.Add(MenuItemFor(task.IsImportant ? "Not important" : "Mark important", () => { task.IsImportant = !task.IsImportant; SaveTasks(); }));
             menu.Items.Add(MenuItemFor(task.IsAssigned && !task.IsDone ? "Decline…" : "Delete", () => DeleteTask(task)));
             menu.ShowAt(c, true);
@@ -587,31 +688,62 @@ namespace Perchy
 
         // ═══ board layout ═══════════════════════════════════════════════
 
-        private const double WideBoard = 600;
+        /// <summary>From this width, Next moves into its own column beside Now and Done.</summary>
+        private const double WideBoard = 640;
 
         private void UpdateBoardLayout()
         {
-            double w = Root.Bounds.Width;
-            bool wide = w <= 0 || w >= WideBoard;
-            string cols = wide ? "*,*,*" : string.Join(",", Enumerable.Range(0, 3).Select(i => i == _s.NarrowColumn ? "*" : "0"));
-            if (wide == _s.IsWide && BoardGrid.ColumnDefinitions.ToString() == cols) return;
-            _s.IsWide = wide;
-            BoardGrid.ColumnDefinitions = new ColumnDefinitions(cols);
+            double w = Root.Bounds.Width, h = Root.Bounds.Height;
+            bool wide = w >= WideBoard;
+            if (wide)
+            {
+                BoardGrid.ColumnDefinitions = new ColumnDefinitions("1.1*,*");
+                Place(DoingColumn, 0, 0, 1, new Thickness(0, 0, 14, 6));
+                Place(DoneColumn, 1, 0, 2, new Thickness(0, 6, 14, 0));
+                Place(TodoColumn, 0, 1, 3, new Thickness(0));
+                DoneScroll.MaxHeight = double.PositiveInfinity;
+                DoingScroll.MaxHeight = Math.Max(160, h * 0.55);
+            }
+            else
+            {
+                BoardGrid.ColumnDefinitions = new ColumnDefinitions("*");
+                Place(DoingColumn, 0, 0, 1, new Thickness(0, 0, 0, 6));
+                Place(TodoColumn, 1, 0, 1, new Thickness(0));
+                Place(DoneColumn, 2, 0, 1, new Thickness(0, 6, 0, 0));
+                DoneScroll.MaxHeight = Math.Max(90, h * 0.28);
+                DoingScroll.MaxHeight = Math.Max(150, h * 0.42);
+            }
+            if (wide != _s.IsWide) { _s.IsWide = wide; _s.Refresh(); }
+        }
+
+        private static void Place(Control c, int row, int col, int rowSpan, Thickness margin)
+        {
+            Grid.SetRow(c, row); Grid.SetColumn(c, col); Grid.SetRowSpan(c, rowSpan);
+            c.Margin = margin;
+        }
+
+        /// <summary>Folds the Done list away, or opens it (narrow windows).</summary>
+        private void ToggleDone()
+        {
+            if (_s.IsWide || _s.DoneCount == 0) return;
+            Settings.DoneOpen = !Settings.DoneOpen;
+            SaveSettings();
             _s.Refresh();
         }
 
-        /// <summary>In the narrow (one column) view, switches to that column.</summary>
-        private void ShowColumn(int column)
+        private void ToggleDone_Click(object sender, RoutedEventArgs e) => ToggleDone();
+
+        private void DoneHeader_PointerReleased(object sender, PointerReleasedEventArgs e)
         {
-            if (_s.IsWide || _s.NarrowColumn == column) return;
-            _s.NarrowColumn = column;
-            _s.IsWide = true; // force a relayout
-            UpdateBoardLayout();
+            if (e.InitialPressMouseButton == MouseButton.Left) ToggleDone();
         }
 
-        private void NarrowTab_Click(object sender, RoutedEventArgs e)
+        /// <summary>The old-school themes restyle the window itself (square corners, bevels, a ruled margin).</summary>
+        private void ApplyLookClasses()
         {
-            if (sender is Control c && int.TryParse(c.Tag as string, out int col)) ShowColumn(col);
+            string look = ThemeManager.Current?.Look ?? "";
+            Classes.Set("retro", look == "retro");
+            Classes.Set("notebook", look == "notebook");
         }
 
         private void StarTask_Click(object sender, RoutedEventArgs e)
@@ -661,13 +793,6 @@ namespace Perchy
             _undoTask = null;
             SaveTasks();
             HideToast();
-        }
-
-        private void ToggleCompleted_Click(object sender, RoutedEventArgs e)
-        {
-            Settings.ShowCompleted = !Settings.ShowCompleted;
-            SaveSettings();
-            _s.Refresh();
         }
 
         private void ClearCompleted_Click(object sender, RoutedEventArgs e)
@@ -881,7 +1006,7 @@ namespace Perchy
                     ShowMineTab();
                     _s.CurrentTasks.Insert(0, new TaskItem { Title = title, Notes = notes, HasTime = hasTime, DueDate = due, IsImportant = important });
                     SaveTasks();
-                    ShowColumn(0); TodoScroll.Offset = new Vector(0, 0);
+                    TodoScroll.Offset = new Vector(0, 0);
                 }
                 QuickAddBox.Text = "";
                 ResetQuickOptions();
@@ -1374,6 +1499,7 @@ namespace Perchy
             CloseOverlays();
             SettingsName.Text = Settings.UserName;
             TopmostSwitch.IsChecked = Topmost;
+            FadeSwitch.IsChecked = Settings.FadeWhenBusy;
             Settings.StartWithWindows = PlatformServices.IsStartupEnabled();
             StartupSwitch.IsChecked = Settings.StartWithWindows;
             double o = Settings.WindowOpacity;
@@ -1409,6 +1535,7 @@ namespace Perchy
         internal void ApplyTheme(string name, bool toast)
         {
             ThemeManager.Apply(name);
+            ApplyLookClasses();
             Settings.Theme = name;
             SaveSettings();
             _s.BuildThemeChoices();
@@ -1430,7 +1557,7 @@ namespace Perchy
         {
             if (sender is Control c && double.TryParse(c.Tag as string, NumberStyles.Float, CultureInfo.InvariantCulture, out double o))
             {
-                Opacity = o;
+                if (!_faded) Opacity = o;
                 Settings.WindowOpacity = o;
                 SaveSettings();
             }

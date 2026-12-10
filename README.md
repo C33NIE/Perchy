@@ -3,20 +3,21 @@
 <h1 align="center">Perchy</h1>
 
 <p align="center"><b>Your to-do list, always in view.</b><br>
-A calm To do · Doing · Done board that sits on top of your other apps,<br>so your tasks never get buried under windows.</p>
+A calm <b>Now · Next · Done</b> board that sits on top of your other apps,<br>so what you're doing never gets buried under windows.</p>
 
 <p align="center"><a href="https://github.com/C33NIE/Perchy/releases/latest"><b>Download for Windows or Mac</b></a> · Free · No account needed</p>
 
-<p align="center"><img src="docs/screenshots/board.png" width="720" alt="The Perchy board: To do, Doing and Done columns"></p>
+<p align="center"><img src="docs/screenshots/board.png" width="300" alt="Perchy: the task you're on sits on a paper card, with the rest underneath"> &nbsp; <img src="docs/screenshots/board-wide.png" width="570" alt="Perchy in a wider window: Now and Done on the left, Next on the right"></p>
 
 ## Why Perchy?
 
 Most to-do apps live in a tab you forget to open. Perchy perches in the corner of your screen, so what you need to do is right there while you work.
 
+- **See what you're doing now.** The task you're on sits on its own paper card at the top. Everything else waits underneath in **Next**, and finished tasks fold away into **Done**.
 - **Add a task in one line.** Type it and press Enter.
-- **Drag it across as you go.** From To do, to Doing, to Done.
+- **Keeps out of your way.** Perchy opens in the emptiest corner of your screen (or on your second monitor). On Windows it also fades and lets your clicks through while you work in a window under it. Rest your mouse on it to bring it back.
 - **Stays on top**, or pin it behind your windows. It remembers where you put it.
-- **Easy on the eyes.** Eight calm themes, light and dark, and you can make it see-through.
+- **Easy on the eyes.** Ten themes, light and dark, including two old-school ones: **Retro** (a 90s desktop) and **Notebook** (lined paper).
 - **Works for small teams.** A manager can send a task straight onto someone's board.
 - **Private.** No sign-up, no account, and your tasks are never sent to us.
 
@@ -33,7 +34,7 @@ Get it from the [Releases page](https://github.com/C33NIE/Perchy/releases/latest
 - Pick the **…-mac-apple-silicon.dmg** for Macs with an M1, M2, M3 or M4 chip, or **…-mac-intel.dmg** for older Intel Macs. (Apple menu → **About This Mac** tells you which.)
 - Open the file and drag **Perchy** into **Applications**.
 - The first time only: open Perchy and click **Done** on the "Perchy Not Opened" message. Then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.
-- Perchy lives in the menu bar: click the ✓ icon at the top of your screen to show or hide it.
+- Perchy lives in the menu bar: click the P icon at the top of your screen to show or hide it.
 
 Updating is easy: install the new version over the old one. Your tasks are kept.
 
@@ -41,13 +42,15 @@ Updating is easy: install the new version over the old one. Your tasks are kept.
 
 - **Add a task:** type in the box at the top and press Enter. Quick buttons appear while you type, for **Today**, **Tomorrow** and **Important**. **More…** adds a time or notes.
 - **Add a task from anywhere:** on Windows press **Ctrl + Alt + N** in any app. On a Mac press **⌘N** in Perchy.
-- **Move a task:** drag the card to another column, or click its → button.
-- **Finish a task:** tick the circle.
+- **Start a task:** drag it up to **Now**, or hover over it and click ↑. You can have more than one on the go.
+- **Finish a task:** tick the circle. The ring at the top shows how much of today is done.
 - **Change a task:** click it to edit the date, time or notes.
 - **Reminders:** you get a notification when a timed task is due. Overdue tasks turn red and today's turn amber.
 - **Deleted something by mistake?** Click **Undo**.
 - **Close the window** and Perchy keeps running in the tray (Windows) or menu bar (Mac). Click the icon to bring it back.
-- **Small window?** Make it narrow and Perchy shows one column at a time, with tabs to switch.
+- **See what you've finished:** click **Done** at the bottom to unfold it.
+- **Wider window?** Next moves into its own column beside Now and Done.
+- **In the way?** Choose **Move to a free spot** from the tray menu or Settings. To turn fading off, switch off **Fade while I work under it** in Settings.
 
 ## For small teams
 
@@ -66,8 +69,8 @@ A team is just a folder you already share in **OneDrive, Google Drive or Dropbox
 
 **Sending a task:** type it, click **For:** and pick a name, then press Enter. It appears on their board marked **New**, with a notification. You'll see **Working on it** when they move it to Doing, and **Done** when they finish. They can decline a task, and you can edit or cancel what you've sent.
 
-<p align="center"><img src="docs/screenshots/assigned-task.png" width="400" alt="A manager's Sent to team board"> <img src="docs/screenshots/team.png" width="400" alt="The team panel with an invite code"></p>
-<p align="center"><img src="docs/screenshots/themes.png" width="400" alt="The Daylight theme"> <img src="docs/screenshots/settings.png" width="400" alt="Settings"></p>
+<p align="center"><img src="docs/screenshots/assigned-task.png" width="300" alt="A manager's Sent to team board"> <img src="docs/screenshots/team.png" width="300" alt="The team panel with an invite code"></p>
+<p align="center"><img src="docs/screenshots/themes.png" width="260" alt="The Notebook theme"> <img src="docs/screenshots/retro.png" width="260" alt="The Retro theme"> <img src="docs/screenshots/settings.png" width="260" alt="Settings"></p>
 
 ## Questions
 

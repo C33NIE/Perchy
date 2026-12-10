@@ -83,7 +83,7 @@
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="Template">
                 <ControlTemplate>
-                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    <Border Name="bg" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
                             Padding="{TemplateBinding Padding}">
                         <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -209,6 +209,7 @@
             <Setter Property="Template">
                 <ControlTemplate>
                     <Panel Width="22" Height="22" Background="Transparent">
+                        <Rectangle Name="box" Margin="3" Fill="#FFFFFF" Stroke="#404040" StrokeThickness="1.5" IsVisible="False"/>
                         <Ellipse Name="ring" Margin="1" Stroke="{DynamicResource SubTextBrush}" StrokeThickness="1.6"/>
                         <Ellipse Name="fill" Margin="1" Fill="{DynamicResource AccentGradientBrush}" Opacity="0"/>
                         <local:Icon Name="tick" Data="{StaticResource I.Check}" Size="12" Thickness="2.4" Opacity="0"

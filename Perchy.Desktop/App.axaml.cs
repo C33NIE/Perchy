@@ -58,11 +58,14 @@ namespace Perchy
                 add.Click += (s, e) => Board.ShowAndFocusQuickAdd();
                 _trayTopmost = new NativeMenuItem("Always on top") { ToggleType = NativeMenuItemToggleType.CheckBox, IsChecked = Board.IsTopmostSetting };
                 _trayTopmost.Click += (s, e) => Board.SetTopmost(!Board.IsTopmostSetting);
+                var spot = new NativeMenuItem("Move to a free spot");
+                spot.Click += (s, e) => { Board.ShowBoard(); Board.MoveToFreeSpot(); };
                 var quit = new NativeMenuItem("Quit Perchy");
                 quit.Click += (s, e) => Board.Quit();
                 menu.Items.Add(show);
                 menu.Items.Add(add);
                 menu.Items.Add(_trayTopmost);
+                menu.Items.Add(spot);
                 menu.Items.Add(new NativeMenuItemSeparator());
                 menu.Items.Add(quit);
 

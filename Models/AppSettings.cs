@@ -14,12 +14,16 @@ namespace DesktopDisplayBoard.Models
         public bool StartWithWindows { get; set; }
         public bool ShowCompleted { get; set; } = true;
         public bool HasSeenTrayTip { get; set; }
+        /// <summary>Whether the Done list is unfolded in a narrow window.</summary>
+        public bool DoneOpen { get; set; }
+        /// <summary>Fade and let clicks through while you work in a window under Perchy (Windows).</summary>
+        public bool FadeWhenBusy { get; set; } = true;
 
         public double Left { get; set; } = double.NaN;
         public double Top { get; set; } = double.NaN;
-        public double Width { get; set; } = 760;
-        public double Height { get; set; } = 540;
-        /// <summary>2 = the kanban board (2.2+). Older settings get the wider window once.</summary>
+        public double Width { get; set; } = 400;
+        public double Height { get; set; } = 620;
+        /// <summary>2 = the kanban board (2.2), 3 = the Now / Next / Done perch (2.3). Older settings get resized once.</summary>
         public int BoardVersion { get; set; }
 
         /// <summary>Shared folder that holds the team (OneDrive, SharePoint, Google Drive, network drive…).</summary>

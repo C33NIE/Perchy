@@ -43,16 +43,26 @@ static class VideoShots
         foreach (var b in w.GetVisualDescendants().OfType<Border>())
         {
             string title = (b.DataContext as TaskItem)?.Title ?? (b.DataContext as Assignment)?.Title;
-            if (title == null || !b.Classes.Contains("card") || !b.IsEffectivelyVisible) continue;
+            if (title == null || !(b.Classes.Contains("card") || b.Classes.Contains("nowcard")) || !b.IsEffectivelyVisible) continue;
             var tl = b.TranslatePoint(new Point(0, 0), w);
             var br = b.TranslatePoint(new Point(b.Bounds.Width, b.Bounds.Height), w);
             if (tl.HasValue && br.HasValue) cards[title] = new[] { tl.Value.X, tl.Value.Y, br.Value.X, br.Value.Y };
         }
+        // a few fixed parts of the board the video points at
+        var parts = new Dictionary<string, double[]>();
+        void Part(string key, Control c)
+        {
+            if (c == null || !c.IsEffectivelyVisible) return;
+            var a = c.TranslatePoint(new Point(0, 0), w); var z = c.TranslatePoint(new Point(c.Bounds.Width, c.Bounds.Height), w);
+            if (a.HasValue && z.HasValue) parts[key] = new[] { a.Value.X, a.Value.Y, z.Value.X, z.Value.Y };
+        }
+        Part("done", w.FindControl<Control>("DoneHeader"));
+        Part("ring", w.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Arc>().FirstOrDefault(x => x.Classes.Contains("ring")));
         var quick = w.FindControl<Control>("QuickAddBorder");
         var q1 = quick.TranslatePoint(new Point(0, 0), w); var q2 = quick.TranslatePoint(new Point(quick.Bounds.Width, quick.Bounds.Height), w);
         File.WriteAllText(Path.Combine(Dir, name + ".json"), JsonSerializer.Serialize(new
         {
-            width = w.Bounds.Width, height = w.Bounds.Height, cards,
+            width = w.Bounds.Width, height = w.Bounds.Height, cards, parts,
             quick = new[] { q1.Value.X, q1.Value.Y, q2.Value.X, q2.Value.Y },
         }));
         Console.WriteLine("  frame " + name);
@@ -110,7 +120,7 @@ static class VideoShots
             new TaskItem { Title = "Book flights for the offsite", DueDate = today.AddDays(toFriday) },
             new TaskItem { Title = "Review Maya's homepage design" },
             newsletter,
-            new TaskItem { Title = "Plan the team lunch", IsDoing = true, DueDate = today.AddDays(1) },
+            new TaskItem { Title = "Plan the team lunch", DueDate = today.AddDays(1) },
             new TaskItem { Title = "Reply to the landlord", IsDone = true, CompletedAt = DateTime.Now.AddHours(-2) },
             new TaskItem { Title = "Renew the domain", IsDone = true, CompletedAt = DateTime.Now.AddHours(-5) });
         Board(bs,
@@ -125,8 +135,11 @@ static class VideoShots
         MakeHiRes(emp);
         MakeHiRes(boss);
 
-        // 1. the board
+        // 1. the board (slim, and wide)
         Frame(emp, "board");
+        emp.Width = 1520; P.Pump(400);
+        Frame(emp, "board_wide");
+        emp.Width = 800; P.Pump(400);
 
         // 2. typing a task
         var box = P.Ctl<TextBox>(emp, "QuickAddBox");
@@ -174,7 +187,7 @@ static class VideoShots
         P.Call(emp, "CloseOverlays");
 
         // 6. themes
-        foreach (var th in new[] { "Daylight", "Forest", "Lavender", "Ocean", "Midnight" })
+        foreach (var th in new[] { "Daylight", "Retro", "Notebook", "Forest", "Midnight" })
         {
             P.Call(emp, "ApplyTheme", th, false);
             P.Call(emp, "HideToast");
