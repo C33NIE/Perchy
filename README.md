@@ -34,7 +34,7 @@ Get it from the [Releases page](https://github.com/C33NIE/Perchy/releases/latest
 - Pick the **…-mac-apple-silicon.dmg** for Macs with an M1, M2, M3 or M4 chip, or **…-mac-intel.dmg** for older Intel Macs. (Apple menu → **About This Mac** tells you which.)
 - Open the file and drag **Perchy** into **Applications**.
 - The first time only: open Perchy and click **Done** on the "Perchy Not Opened" message. Then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.
-- Perchy lives in the menu bar: click the ✓ icon at the top of your screen to show or hide it.
+- Perchy lives in the menu bar: click the P icon at the top of your screen to show or hide it.
 
 Updating is easy: install the new version over the old one. Your tasks are kept.
 
