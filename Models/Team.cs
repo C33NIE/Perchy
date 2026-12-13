@@ -15,6 +15,8 @@ namespace DesktopDisplayBoard.Models
         public DateTime CreatedAt { get; set; } = DateTime.Now;
         /// <summary>The drive's share link for the team folder, pasted in by a manager; goes into the invite.</summary>
         public string ShareLink { get; set; }
+        /// <summary>Set once the folder is shared through Dropbox, so an invite can add it for the teammate.</summary>
+        public string DropboxFolderId { get; set; }
     }
 
     /// <summary>members/&lt;id&gt;.xml — each person writes only their own file.</summary>

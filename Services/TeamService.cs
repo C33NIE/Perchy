@@ -100,6 +100,9 @@ namespace DesktopDisplayBoard.Services
             }
             catch { }
 
+            // Google Drive in mirror mode keeps a normal folder in the profile
+            Add(Path.Combine(profile, "My Drive"), "Google Drive");
+
             // macOS: OneDrive, Google Drive, Dropbox and Box sync into ~/Library/CloudStorage
             try
             {
@@ -112,8 +115,7 @@ namespace DesktopDisplayBoard.Services
                         if (name.StartsWith("OneDrive", StringComparison.OrdinalIgnoreCase)) Add(dir, name.Replace("-", " "));
                         else if (name.StartsWith("GoogleDrive", StringComparison.OrdinalIgnoreCase))
                         {
-                            Add(Path.Combine(dir, "My Drive"), "Google Drive");
-                            Add(Path.Combine(dir, "Shared drives"), "Google shared drives");
+                            foreach (var (path, label) in GoogleDriveFolders(dir)) Add(path, label);
                         }
                         else if (name.StartsWith("Dropbox", StringComparison.OrdinalIgnoreCase)) Add(dir, "Dropbox");
                         else if (name.StartsWith("Box", StringComparison.OrdinalIgnoreCase)) Add(dir, "Box");
@@ -128,14 +130,42 @@ namespace DesktopDisplayBoard.Services
                 foreach (var drive in DriveInfo.GetDrives())
                 {
                     if (!drive.IsReady) continue;
-                    Add(Path.Combine(drive.RootDirectory.FullName, "My Drive"), "Google Drive");
-                    Add(Path.Combine(drive.RootDirectory.FullName, "Shared drives"), "Google shared drives");
+                    foreach (var (path, label) in GoogleDriveFolders(drive.RootDirectory.FullName)) Add(path, label);
                 }
             }
             catch { }
 
             return roots;
         }
+
+        /// <summary>Mapped network drives (Windows) and mounted network shares (Mac).</summary>
+        private static List<string> NetworkRoots()
+        {
+            var roots = new List<string>();
+            try
+            {
+                foreach (var drive in DriveInfo.GetDrives())
+                {
+                    try { if (drive.DriveType == DriveType.Network && drive.IsReady) roots.Add(drive.RootDirectory.FullName); }
+                    catch { }
+                }
+            }
+            catch { }
+            return roots;
+        }
+
+        private const string GoogleShortcutTargets = ".shortcut-targets-by-id";
+
+        /// <summary>
+        /// Where Drive for desktop puts things. A shortcut to someone else's folder is only a link file in
+        /// My Drive; the folder itself appears under the hidden .shortcut-targets-by-id.
+        /// </summary>
+        public static (string path, string label)[] GoogleDriveFolders(string mount) => new[]
+        {
+            (Path.Combine(mount, "My Drive"), "Google Drive"),
+            (Path.Combine(mount, "Shared drives"), "Google shared drives"),
+            (Path.Combine(mount, GoogleShortcutTargets), "Google Drive")
+        };
 
         /// <summary>Which drive (OneDrive, Google Drive, Dropbox…) a folder lives in, or null.</summary>
         public static string DriveOf(string folder)
@@ -169,7 +199,7 @@ namespace DesktopDisplayBoard.Services
             var drives = (driveLabels ?? CloudRoots().Select(r => r.label)).Where(l => !l.StartsWith("Google shared"))
                 .Select(l => l.StartsWith("OneDrive") ? "OneDrive" : l).Distinct().ToList();
             if (drives.Count == 0)
-                return $"Install your team's drive app (OneDrive, Google Drive or Dropbox) on this {machine} and sign in.";
+                return $"Install your team's drive app (OneDrive, Google Drive or Dropbox) on this {machine} and sign in, or connect to your team's network drive.";
             if (drives.Count == 1)
                 return "If you haven't yet: " + AddFolderStep(drives[0]) + ".";
             return "If you haven't yet, add the shared folder to your drive. " +
@@ -182,13 +212,18 @@ namespace DesktopDisplayBoard.Services
             var drives = (driveLabels ?? CloudRoots().Select(r => r.label)).Where(l => !l.StartsWith("Google shared"))
                 .Select(l => l.StartsWith("OneDrive") ? "OneDrive" : l).Distinct().ToList();
             if (drives.Count == 0)
-                return $"First install your team's drive app (OneDrive, Google Drive or Dropbox) on this {machine} and sign in. Perchy finds the team folder through it.";
+                return $"First install your team's drive app (OneDrive, Google Drive or Dropbox) on this {machine} and sign in. Perchy finds the team folder through it. A network drive works too.";
             if (drives.Count == 1)
                 return $"Before you join: {AddFolderStep(drives[0])}. You can enter the code straight away; Perchy joins by itself once the folder arrives.";
             return "Before you join, add the folder your manager shared to your drive. " +
                    string.Join(" ", drives.Select(d => d + ": " + AddFolderStep(d) + ".")) +
                    " Perchy joins by itself once the folder arrives.";
         }
+
+        /// <summary>One place per drive where a new team can be kept, in default order.</summary>
+        public static List<(string path, string label)> CreateLocations(IEnumerable<(string path, string label)> roots = null)
+            => (roots ?? CloudRoots()).Where(r => !r.label.StartsWith("Google shared"))
+                .GroupBy(r => r.label).Select(g => g.First()).ToList();
 
         /// <summary>Where a new team folder goes by default (work OneDrive first), or null if there's no cloud folder.</summary>
         public static (string path, string label)? DefaultCreateLocation()
@@ -199,7 +234,7 @@ namespace DesktopDisplayBoard.Services
         }
 
         /// <summary>Looks a few folders deep in the cloud roots (plus any extra folders) for team.xml files.</summary>
-        public static List<FoundTeam> FindTeams(IEnumerable<string> extraFolders = null)
+        public static List<FoundTeam> FindTeams(IEnumerable<string> extraFolders = null, IEnumerable<string> networkRoots = null)
         {
             var found = new List<FoundTeam>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -229,9 +264,15 @@ namespace DesktopDisplayBoard.Services
                 }
             }
 
-            foreach (var (path, label) in CloudRoots()) Walk(path, label, 3);
+            // folders shared with you through Google Drive go first: there are few, and they're the likely match
+            foreach (var (path, label) in CloudRoots().OrderByDescending(r => r.path.EndsWith(GoogleShortcutTargets))) Walk(path, label, 3);
 
-            // extra places to look (e.g. a network share), separated by ';'
+            // network drives get their own allowance, so a big cloud drive can't use it all up
+            budget = 2000;
+            foreach (var root in networkRoots ?? NetworkRoots()) Walk(root, "Network drive", 3);
+            budget = 2000;
+
+            // extra places to look, separated by ';'
             string extra = Environment.GetEnvironmentVariable("DDB_TEAM_SEARCH");
             if (!string.IsNullOrWhiteSpace(extra))
                 extraFolders = (extraFolders ?? Enumerable.Empty<string>()).Concat(extra.Split(';'));

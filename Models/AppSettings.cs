@@ -31,6 +31,8 @@ namespace DesktopDisplayBoard.Models
 
         /// <summary>An invite code entered before the team folder had synced here; Perchy keeps looking and joins when it arrives.</summary>
         public string PendingTeamCode { get; set; }
+        /// <summary>The drive link from the pasted invite, kept while waiting so it can be opened again.</summary>
+        public string PendingShareLink { get; set; }
 
         /// <summary>Assignments already copied onto this board, so clearing them doesn't bring them back.</summary>
         public List<string> KnownAssignmentIds { get; set; } = new List<string>();

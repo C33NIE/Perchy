@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using DesktopDisplayBoard.Models;
 using DesktopDisplayBoard.Services;
 using Perchy;
@@ -57,6 +58,95 @@ static class JoinTests
 
     static void Search(params string[] folders) => Environment.SetEnvironmentVariable("DDB_TEAM_SEARCH", string.Join(";", folders));
 
+    /// <summary>Stands in for Dropbox's servers; records every call.</summary>
+    sealed class FakeDropbox : System.Net.Http.HttpMessageHandler
+    {
+        public readonly List<(string route, string body)> Calls = new();
+        public Func<string, (int status, string json)> Answer;
+        protected override async Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage r, System.Threading.CancellationToken ct)
+        {
+            string route = r.RequestUri.AbsolutePath, body = await r.Content.ReadAsStringAsync();
+            Calls.Add((route, body));
+            var (status, json) = route == "/oauth2/token" ? (200, "{\"access_token\":\"t\",\"expires_in\":14400}") : Answer(route);
+            return new System.Net.Http.HttpResponseMessage((System.Net.HttpStatusCode)status) { Content = new System.Net.Http.StringContent(json) };
+        }
+    }
+
+    static void Field(MainWindow w, string name, object value) => typeof(MainWindow)
+        .GetField(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(w, value);
+
+    /// <summary>A "browser" that approves (or refuses) the sign-in by calling Perchy back on localhost.</summary>
+    static Action<string> Browser(List<string> opened, bool approve) => url =>
+    {
+        opened.Add(url);
+        if (!url.Contains("/oauth2/authorize")) return;
+        string state = url.Substring(url.IndexOf("&state=") + 7);
+        string back = DropboxClient.RedirectUri + "?state=" + state + (approve ? "&code=abc" : "&error=access_denied");
+        Task.Run(async () => { using var http = new System.Net.Http.HttpClient(); await http.GetStringAsync(back); });
+    };
+
+    static void DropboxOneClick(string root, string teamRoot, MainWindow boss, string empty, string code)
+    {
+        Console.WriteLine("dropbox one-click");
+        var bs = S(boss);
+        bs.TeamDrive = "Dropbox";
+        Check("this build has an app key", DropboxClient.IsConfigured);
+        Environment.SetEnvironmentVariable("PERCHY_DROPBOX_APP_KEY", "testkey");
+        Check("on for a manager with a Dropbox team", bs.CanAddWithDropbox);
+
+        var fake = new FakeDropbox { Answer = route => route.EndsWith("share_folder")
+            ? (409, "{\"error_summary\":\"bad_path/already_shared/..\",\"error\":{\".tag\":\"bad_path\",\"bad_path\":{\".tag\":\"already_shared\",\"shared_folder_id\":\"84528192421\"}}}")
+            : (200, "null") };
+        var opened = new List<string>();
+        Field(boss, "OpenLink", Browser(opened, true));
+        Field(boss, "DropboxRoots", (Func<IEnumerable<string>>)(() => new[] { teamRoot }));
+        Field(boss, "_dropbox", new DropboxClient(Browser(opened, true), fake));
+        P.Call(boss, "OpenTeam_Click", null, null); P.Pump(300);
+        P.Ctl<TextBox>(boss, "DropboxEmail").Text = " ali@example.com ";
+        P.Call(boss, "DropboxAdd_Click", null, null);
+        P.Wait(P.Get<Task>(boss, "DropboxTask"));
+        Check("sign-in asks with PKCE", opened.Count == 1 && opened[0].Contains("code_challenge_method=S256") && opened[0].Contains("client_id=testkey"), string.Join(",", opened));
+        Check("the code is exchanged with the verifier", fake.Calls[0].body.Contains("code=abc") && fake.Calls[0].body.Contains("code_verifier="), fake.Calls[0].body);
+        Check("shares the folder by its Dropbox path", fake.Calls[1].body.Contains("\"/Acme Studio (Perchy)\""), fake.Calls[1].body);
+        var add = fake.Calls[fake.Calls.Count - 1];
+        Check("adds the teammate as an editor", add.route.EndsWith("add_folder_member") && add.body.Contains("ali@example.com") && add.body.Contains("editor") && add.body.Contains("84528192421"), add.body);
+        P.Snap(boss, "j04_dropbox_add");
+        P.Call(boss, "CloseOverlays"); P.Pump();
+        string invite = (string)P.Call(boss, "InviteMessage");
+        Check("invite carries the Dropbox folder", InviteText.FindDropboxFolder(invite) == "84528192421" && InviteText.FindCode(invite) == code, invite);
+
+        // the teammate: paste, approve in the browser, the folder is mounted
+        Search(empty);
+        var gus = NewPerson(root, "gus", "Gus Poe", member: true);
+        var seen = new List<string>();
+        var mount = new FakeDropbox { Answer = _ => { Search(teamRoot); return (200, "{}"); } };
+        Field(gus, "OpenLink", Browser(seen, true));
+        Field(gus, "_dropbox", new DropboxClient(Browser(seen, true), mount));
+        P.Wait((Task<bool>)P.Call(gus, "JoinFromInputAsync", invite));
+        P.Wait(P.Get<Task>(gus, "DropboxTask"));
+        Check("mounts the folder", mount.Calls.Exists(c => c.route.EndsWith("mount_folder") && c.body.Contains("84528192421")));
+        Check("…and joins the team", S(gus).IsInTeam && S(gus).TeamName == "Acme Studio", S(gus).TeamName);
+        Quit(gus);
+
+        // refused sign-in falls back to the drive page
+        Search(empty);
+        var hal = NewPerson(root, "hal", "Hal Oak", member: true);
+        var pages = new List<string>();
+        var none = new FakeDropbox { Answer = _ => (200, "{}") };
+        string link = "https://www.dropbox.com/scl/fo/abc";
+        Field(hal, "OpenLink", Browser(pages, false));
+        Field(hal, "_dropbox", new DropboxClient(Browser(pages, false), none));
+        P.Wait((Task<bool>)P.Call(hal, "JoinFromInputAsync", invite + "\n" + link));
+        P.Wait(P.Get<Task>(hal, "DropboxTask"));
+        Check("a refused sign-in calls no Dropbox API", none.Calls.Count == 0);
+        Check("…and opens the drive page instead", pages.Count == 2 && pages[1] == InviteText.FindShareLink(invite + "\n" + link) && S(hal).IsWaitingForTeam, string.Join(",", pages));
+        Quit(hal);
+
+        Environment.SetEnvironmentVariable("PERCHY_DROPBOX_APP_KEY", null);
+        Search(teamRoot);
+        bs.TeamDrive = "";
+    }
+
     public static int Run(string root, string teamRoot)
     {
         string empty = Path.Combine(root, "EmptyDrive"); Directory.CreateDirectory(empty);
@@ -102,6 +192,21 @@ static class JoinTests
         Check("DriveOf of nothing is null", TeamService.DriveOf(null) == null && TeamService.DriveOf("") == null);
         Environment.SetEnvironmentVariable("OneDrive", realOneDrive);
 
+        // a team on a network drive is found, even three folders down
+        string share = Path.Combine(root, "NetworkDrive");
+        var onShare = TeamService.Create(Path.Combine(share, "Dept", "Teams", "Night Shift (Perchy)"), "Night Shift", "u1");
+        Search();
+        var hits = TeamService.FindTeams(null, new[] { share });
+        Check("code search covers network drives", hits.Exists(f => f.Name == "Night Shift" && f.Where == "Network drive"));
+        Check("…and only when the drive is there", !TeamService.FindTeams(null, new string[0]).Exists(f => f.Name == "Night Shift"));
+
+        // a folder someone shared through Google Drive sits under the hidden shortcut folder
+        string gdrive = Path.Combine(root, "GoogleMount");
+        TeamService.Create(Path.Combine(gdrive, ".shortcut-targets-by-id", "1AbC", "Day Shift (Perchy)"), "Day Shift", "u2");
+        var targets = TeamService.GoogleDriveFolders(gdrive).Select(f => f.path).Where(Directory.Exists).ToArray();
+        Check("Google's shortcut folder is one of the places searched", targets.Length == 1 && targets[0].EndsWith(".shortcut-targets-by-id"));
+        Check("a team shared through Google Drive is found there", TeamService.FindTeams(targets, new string[0]).Exists(f => f.Name == "Day Shift"));
+
         // ── 2. the manager's invite ───────────────────────────────────
         Console.WriteLine("invite");
         Search(teamRoot);
@@ -121,6 +226,7 @@ static class JoinTests
         Check("plain invite has the code, download link and auto-join line",
               m0.Contains(code) && m0.Contains("releases/latest") && m0.Contains("joins the team by itself"), m0);
         Check("plain invite names the folder", m0.Contains("“Acme Studio (Perchy)”") || m0.Contains("Acme Studio"), m0);
+        Check("invite says what to do if it doesn't join by itself", m0.Contains("Find the team folder myself"), m0);
         Check("plain invite has no stray drive words", !m0.Contains(" in .") && !m0.Contains(".."), m0);
 
         bs.TeamDrive = "OneDrive (work)";
@@ -168,6 +274,56 @@ static class JoinTests
         Check("link survives a restart", P.Ctl<TextBox>(boss, "ShareLinkBox").Text == link, P.Ctl<TextBox>(boss, "ShareLinkBox").Text);
         Check("team drive is filled in on open (not a drive here → empty)", bs.TeamDrive == "", bs.TeamDrive);
         P.Call(boss, "CloseOverlays"); P.Pump();
+
+        // ── pasted invite ─────────────────────────────────────────────
+        Console.WriteLine("pasted invite");
+        string driveLink = "https://www.dropbox.com/scl/fo/abc123?rlkey=x&dl=0";
+        string pasted = "Join my team on Perchy.\n1. Open this link:\n   " + driveLink + "\n2. https://github.com/C33NIE/Perchy\n3. enter: ABCD-2345\n";
+        Check("code is read from a whole invite", InviteText.FindCode(pasted) == "ABCD-2345", InviteText.FindCode(pasted));
+        Check("drive link is read, not the download link", InviteText.FindShareLink(pasted) == driveLink, InviteText.FindShareLink(pasted));
+        Check("other text is not an invite", InviteText.FindCode("please enter: ABCD-2345") == null && InviteText.FindCode("ABCD-2345") == null);
+        foreach (var bad in new[] { "http://dropbox.com/x", "https://evil.example/x", "https://dropbox.com.evil.example/x", "https://dropbox.com@evil.example/x", "file:///c:/x" })
+            Check("not opened: " + bad, !InviteText.IsDriveLink(bad));
+
+        Search(empty);
+        var dee = NewPerson(root, "dee", "Dee Ray", member: true);
+        var opened = new List<string>();
+        typeof(MainWindow).GetField("OpenLink", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .SetValue(dee, (Action<string>)opened.Add);
+        P.Wait((Task<bool>)P.Call(dee, "JoinFromInputAsync", pasted));
+        Check("waits and opens the drive page once", S(dee).IsWaitingForTeam && opened.Count == 1 && opened[0] == driveLink, string.Join(",", opened));
+        Check("…and keeps the link to open again", S(dee).HasPendingLink && Settings(dee).PendingShareLink == driveLink);
+        P.Call(dee, "StopWaiting_Click", null, null);
+        Check("stop waiting forgets the link", !S(dee).HasPendingLink && Settings(dee).PendingShareLink == null);
+        Quit(dee);
+
+        var fay = NewPerson(root, "fay", "Fay Lee", member: false);
+        P.Wait(fay.Clipboard.SetTextAsync(Msg()));
+        P.Call(fay, "WelcomeMember_Click", null, null); P.Pump(500);
+        Check("a copied invite fills in the code", P.Ctl<TextBox>(fay, "WelcomeCode").Text == code, P.Ctl<TextBox>(fay, "WelcomeCode").Text);
+        Quit(fay);
+
+        DropboxOneClick(root, teamRoot, boss, empty, code);
+
+        // ── choosing the drive for a new team ─────────────────────────
+        Console.WriteLine("drive choice");
+        var places = TeamService.CreateLocations(new[] { ("a", "OneDrive"), ("b", "OneDrive"), ("c", "Google shared drives"), ("d", "Dropbox") });
+        Check("one place per drive, no shared drives", places.Count == 2 && places[0].path == "a" && places[1].path == "d");
+        string od = Path.Combine(root, "PickOneDrive"), db = Path.Combine(root, "PickDropbox");
+        Directory.CreateDirectory(od); Directory.CreateDirectory(db);
+        var ivy = NewPerson(root, "ivy", "Ivy Moss", member: false);
+        S(ivy).SetCreateLocations(new[] { (od, "OneDrive") });
+        Check("no picker with one drive", !S(ivy).HasDriveChoice);
+        S(ivy).SetCreateLocations(new[] { (od, "OneDrive"), (db, "Dropbox") });
+        P.Call(ivy, "WelcomeManager_Click", null, null); P.Pump(300);
+        Check("picker offers both, OneDrive first", S(ivy).HasDriveChoice && S(ivy).SelectedDrive.Label == "OneDrive");
+        var combo = ivy.GetVisualDescendants().OfType<ComboBox>().First(c => c.IsEffectivelyVisible);
+        combo.SelectedIndex = 1; P.Pump(200);
+        Check("choosing Dropbox updates the note", S(ivy).CreateWhereText.Contains("your Dropbox"), S(ivy).CreateWhereText);
+        P.Snap(ivy, "j05_drive_choice");
+        P.Wait((Task<bool>)P.Call(ivy, "CreateTeamAsync", "Picked", null));
+        Check("the team is created in Dropbox", Directory.Exists(Path.Combine(db, "Picked (Perchy)")) && !Directory.Exists(Path.Combine(od, "Picked (Perchy)")));
+        Quit(ivy);
 
         // ── 3. bad codes ──────────────────────────────────────────────
         Console.WriteLine("bad codes");

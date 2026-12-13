@@ -10,6 +10,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -132,7 +133,7 @@ namespace Perchy
             }
 
             if (PlatformServices.IsStartupEnabled()) PlatformServices.SetStartup(true); // keep pointing at this copy
-            _s.CreateLocation = await Task.Run(() => TeamService.DefaultCreateLocation());
+            _s.SetCreateLocations(await Task.Run(() => TeamService.CreateLocations()));
 
             if (!string.IsNullOrEmpty(Settings.TeamFolder))
             {
@@ -1374,7 +1375,7 @@ namespace Perchy
 
         private async void JoinByCode_Click(object sender, RoutedEventArgs e)
         {
-            if (await JoinByCodeAsync(JoinCodeBox.Text)) JoinCodeBox.Text = "";
+            if (await JoinFromInputAsync(JoinCodeBox.Text)) JoinCodeBox.Text = "";
         }
 
         private void JoinCodeBox_KeyDown(object sender, KeyEventArgs e)
@@ -1389,6 +1390,7 @@ namespace Perchy
             _s.Team = team;
             Settings.TeamFolder = folder;
             Settings.PendingTeamCode = null;
+            Settings.PendingShareLink = null;
             _pendingTimer?.Stop();
             SaveSettings();
             await StartTeamAsync();
@@ -1420,6 +1422,146 @@ namespace Perchy
                 return true;
             }
             return await JoinFolderAsync(match.Folder);
+        }
+
+        // ── joining from a pasted or copied invite ─────────────────────
+
+        /// <summary>Replaced in tests, so they don't open a real browser.</summary>
+        internal Action<string> OpenLink = PlatformServices.OpenUrl;
+        private string _inviteCode, _inviteLink, _inviteFolderId;
+
+        /// <summary>Remembers a whole invite and returns its code; anything else comes back unchanged.</summary>
+        private string ReadInvite(string text)
+        {
+            string code = InviteText.FindCode(text);
+            if (code == null) return text;
+            _inviteCode = TeamService.NormalizeCode(code);
+            _inviteLink = InviteText.FindShareLink(text);
+            _inviteFolderId = InviteText.FindDropboxFolder(text);
+            return code;
+        }
+
+        /// <summary>Joins with a code or a whole invite. If the folder isn't here yet, opens its drive page.</summary>
+        internal async Task<bool> JoinFromInputAsync(string input)
+        {
+            string code = ReadInvite(input);
+            if (!await JoinByCodeAsync(code)) return false;
+            string id = TeamService.NormalizeCode(code);
+            if (_s.Team != null || id != _inviteCode) return true;
+            if (_inviteLink != null)
+            {
+                Settings.PendingShareLink = _inviteLink;
+                SaveSettings();
+                _s.Refresh();
+            }
+            // not awaited: signing in happens in the browser and can take a while
+            if (_inviteFolderId != null && DropboxClient.IsConfigured) DropboxTask = AddFromDropboxAsync(_inviteFolderId, _inviteLink);
+            else if (_inviteLink != null) OpenShare(_inviteLink);
+            return true;
+        }
+
+        private void OpenShare(string link)
+        {
+            OpenLink(link);
+            ShowToast("Add the shared folder to your drive on the page that just opened. Perchy joins by itself.", "I.People");
+        }
+
+        // ── one-click with Dropbox ─────────────────────────────────────
+
+        private DropboxClient _dropbox;
+        private DropboxClient Dropbox => _dropbox ??= new DropboxClient(url => OpenLink(url));
+        /// <summary>The Dropbox work in progress, if any.</summary>
+        internal Task DropboxTask;
+
+        private async Task AddFromDropboxAsync(string folderId, string fallbackLink)
+        {
+            try
+            {
+                ShowToast("Sign in to Dropbox in your browser, and Perchy adds the team folder for you.", "I.People");
+                await Dropbox.MountAsync(folderId);
+                ShowToast("Team folder added to your Dropbox. Perchy joins as soon as it syncs.", "I.People");
+                await CheckPendingAsync();
+            }
+            catch (Exception ex)
+            {
+                ShowToast(ex is DropboxException ? ex.Message : "Couldn't reach Dropbox. Check your connection.", "I.Warn");
+                if (fallbackLink != null) OpenLink(fallbackLink);
+            }
+        }
+
+        /// <summary>"/Folder" as the Dropbox API names it, or null when it isn't inside Dropbox.</summary>
+        internal static string PathInDropbox(string folder, IEnumerable<string> roots)
+        {
+            foreach (var root in roots)
+            {
+                string prefix = root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+                if (folder.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    return "/" + folder.Substring(prefix.Length).Replace(Path.DirectorySeparatorChar, '/').TrimEnd('/');
+            }
+            return null;
+        }
+
+        /// <summary>Replaced in tests, which have no real Dropbox folder.</summary>
+        internal Func<IEnumerable<string>> DropboxRoots = () => TeamService.CloudRoots().Where(r => r.label == "Dropbox").Select(r => r.path);
+
+        private void DropboxAdd_Click(object sender, RoutedEventArgs e) => DropboxTask = AddWithDropboxAsync(DropboxEmail.Text);
+
+        private async Task AddWithDropboxAsync(string email)
+        {
+            email = (email ?? "").Trim();
+            if (email.IndexOf('@') < 1) { ShowToast("Type your teammate's Dropbox email first", "I.Info"); return; }
+            if (_s.Team == null || !_s.IsManager) return;
+            var team = _s.Team;
+            string path = PathInDropbox(_s.TeamFolder, DropboxRoots());
+            if (path == null) { ShowToast("This team folder isn't inside your Dropbox.", "I.Info"); return; }
+            try
+            {
+                ShowToast("Sharing with " + email + "…", "I.People");
+                string id = await Dropbox.InviteAsync(path, email);
+                var info = team.LoadTeam() ?? _s.TeamInfo;
+                info.DropboxFolderId = id;
+                team.SaveTeam(info);
+                _s.TeamInfo.DropboxFolderId = id;
+                DropboxEmail.Text = "";
+                ShowToast("Added " + email + ". Now copy the invite and send it to them.", "I.Check");
+            }
+            catch (Exception ex)
+            {
+                ShowToast(ex is DropboxException ? ex.Message : "Couldn't reach Dropbox. Check your connection.", "I.Warn");
+            }
+        }
+
+        /// <summary>On the join screen only: if a Perchy invite was copied, fill in its code.</summary>
+        internal async Task FillFromClipboardAsync()
+        {
+            try
+            {
+                if (Clipboard == null || !WelcomeOverlay.IsVisible || !WelcomeStepJoin.IsVisible) return;
+                string text = await Clipboard.TryGetTextAsync();
+                if (InviteText.FindCode(text) == null) return;
+                WelcomeCode.Text = ReadInvite(text);
+                ShowToast("Found your invite. Click Join team.", "I.People");
+            }
+            catch { }
+        }
+
+        /// <summary>A whole invite pasted into a code box becomes just the code.</summary>
+        private async void Code_Pasting(object sender, RoutedEventArgs e)
+        {
+            if (sender is not TextBox box || Clipboard == null) return;
+            e.Handled = true; // decide after reading the clipboard
+            try
+            {
+                string text = await Clipboard.TryGetTextAsync();
+                if (!string.IsNullOrEmpty(text)) box.Text = ReadInvite(text).Trim();
+                box.CaretIndex = box.Text?.Length ?? 0;
+            }
+            catch { }
+        }
+
+        private void OpenShare_Click(object sender, RoutedEventArgs e)
+        {
+            if (InviteText.IsDriveLink(Settings.PendingShareLink)) OpenLink(Settings.PendingShareLink);
         }
 
         private DispatcherTimer _pendingTimer;
@@ -1454,6 +1596,7 @@ namespace Perchy
         private void StopWaiting_Click(object sender, RoutedEventArgs e)
         {
             Settings.PendingTeamCode = null;
+            Settings.PendingShareLink = null;
             _pendingTimer?.Stop();
             SaveSettings();
             _s.Refresh();
@@ -1486,8 +1629,13 @@ namespace Perchy
                 "Join my team “" + _s.TeamName + "” on Perchy so I can send you tasks." + nl + nl +
                 step1 + nl +
                 "2. Install Perchy: https://github.com/C33NIE/Perchy/releases/latest" + nl +
-                "3. In Perchy, choose “My team uses it” (or Settings → Join your team) and enter: " + _s.InviteCode + nl + nl +
-                "That's it. Perchy joins the team by itself once the folder has synced." + nl;
+                "3. Copy this whole message, then in Perchy choose “My team uses it” and click Join team." + nl +
+                "   Or go to Settings → Join your team and enter: " + _s.InviteCode + nl + nl +
+                (string.IsNullOrEmpty(_s.TeamInfo?.DropboxFolderId) ? "" :
+                    "Perchy can add the folder for you: sign in with the Dropbox account I added when it asks." + nl +
+                    "Dropbox folder: " + _s.TeamInfo.DropboxFolderId + nl + nl) +
+                "That's it. Perchy joins the team by itself once the folder has synced. " +
+                "If it doesn't, choose “Find the team folder myself” and pick the folder." + nl;
         }
 
         private async void CopyInvite_Click(object sender, RoutedEventArgs e)
@@ -1684,6 +1832,7 @@ namespace Perchy
         {
             ShowWelcomeStep(WelcomeStepJoin);
             _ = RefreshFoundTeamsAsync();
+            _ = FillFromClipboardAsync();
             FocusLater(WelcomeCode);
         }
 
@@ -1697,7 +1846,7 @@ namespace Perchy
 
         private async void WelcomeJoin_Click(object sender, RoutedEventArgs e)
         {
-            if (await JoinByCodeAsync(WelcomeCode.Text)) FinishWelcome();
+            if (await JoinFromInputAsync(WelcomeCode.Text)) FinishWelcome();
         }
 
         private void WelcomeCode_KeyDown(object sender, KeyEventArgs e)

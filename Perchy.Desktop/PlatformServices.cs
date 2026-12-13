@@ -128,6 +128,13 @@ namespace Perchy
             catch { }
         }
 
+        /// <summary>Opens a web page in the default browser.</summary>
+        public static void OpenUrl(string url)
+        {
+            try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+            catch { }
+        }
+
         public static string FriendlyUserName()
         {
             try

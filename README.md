@@ -56,16 +56,17 @@ Updating is easy: install the new version over the old one. Your tasks are kept.
 
 Perchy's team feature is made for a handful of people working together, such as a small business, a studio, a club or a project group (roughly 2 to 15 people). It's simple on purpose: there's no admin console or permission settings like big-company tools have.
 
-A team is just a folder you already share in **OneDrive, Google Drive or Dropbox**. Perchy passes tasks through it, so nobody needs an account and there's nothing to pay for. Windows and Mac users can be on the same team.
+A team is just a folder you already share in **OneDrive, Google Drive or Dropbox**. Perchy passes tasks through it, so there's no Perchy account and nothing to pay for. Windows and Mac users can be on the same team.
 
 **If you're the manager**
-1. Open Perchy and choose **I manage a team** (or go to **Settings → Start a new team**). Give the team a name.
-2. In the team panel, click **Show folder**, then share that folder with your people from OneDrive, Google Drive or Dropbox.
+1. Open Perchy and choose **I manage a team** (or go to **Settings → Start a new team**). Give the team a name, and pick the drive if you have more than one.
+2. In the team panel, click **Show folder**, then share that folder with your people from OneDrive, Google Drive or Dropbox. Paste the folder's share link into the panel so it goes into the invite. (Dropbox teams can instead type each person's Dropbox email and click **Add with Dropbox**.)
 3. Click **Copy invite** and send it to them by email or chat. It includes a short code like `K7Q2-9XMA`.
 
 **If you're joining**
-1. Accept the shared folder so it syncs to your computer. (OneDrive: open the link and choose **Add shortcut to My files**.)
-2. Open Perchy and choose **My team uses it** (or go to **Settings → Join your team**), then type the invite code.
+1. Copy the whole invite message you were sent.
+2. Open Perchy, choose **My team uses it** and click **Join team**. The code fills in by itself. (You can also go to **Settings → Join your team** and type the code.)
+3. If Perchy opens your drive's page, add the shared folder there (OneDrive: **Add shortcut to My files**). Perchy joins once it has synced. If you were added with Dropbox, just approve the sign-in instead.
 
 **Sending a task:** type it, click **For:** and pick a name, then press Enter. It appears on their board marked **New**, with a notification. You'll see **Working on it** when they move it to Doing, and **Done** when they finish. They can decline a task, and you can edit or cancel what you've sent.
 
@@ -77,6 +78,8 @@ A team is just a folder you already share in **OneDrive, Google Drive or Dropbox
 **Is it really free?** Yes. There are no ads, no subscription and no account.
 
 **Where are my tasks saved?** Only on your own computer: `%LOCALAPPDATA%\DesktopDisplayBoard` on Windows and `~/Library/Application Support/Perchy` on a Mac. Team tasks also go into your shared team folder, and nowhere else.
+
+**Does Perchy read my clipboard?** Only on the join screen, to spot a Perchy invite you copied.
 
 **What happens if I uninstall?** Your tasks stay on your computer, so if you install Perchy again later they'll still be there.
 

@@ -803,6 +803,8 @@
                                                             <TextBlock Text="JOINING YOUR TEAM" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
                                                             <TextBlock Text="{Binding WaitingText}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/>
                                                             <TextBlock Text="{Binding WaitingHelpText}" FontSize="11.5" Classes="sub" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                                            <Button x:Name="OpenShareButton" Classes="link" HorizontalAlignment="Left" Margin="-4,4,0,0" Content="Open the shared folder" Click="OpenShare_Click"
+                                                                    IsVisible="{Binding HasPendingLink}"/>
                                                             <Button Classes="link" HorizontalAlignment="Left" Margin="-4,4,0,0" Content="Stop waiting" Click="StopWaiting_Click"/>
                                                         </StackPanel>
                                                     </Border>
@@ -810,7 +812,7 @@
                                                     <TextBlock Text="Join your team" FontSize="13" FontWeight="SemiBold" Margin="0,12,0,6"/>
                                                     <ItemsControl ItemsSource="{Binding FoundTeams}" ItemTemplate="{StaticResource FoundTeamTemplate}"/>
                                                     <Grid ColumnDefinitions="*,Auto">
-                                                        <TextBox x:Name="JoinCodeBox" Watermark="Invite code, e.g. K7Q2-9XMA" KeyDown="JoinCodeBox_KeyDown"/>
+                                                        <TextBox x:Name="JoinCodeBox" PastingFromClipboard="Code_Pasting" Watermark="Invite code, e.g. K7Q2-9XMA" KeyDown="JoinCodeBox_KeyDown"/>
                                                         <Button Grid.Column="1" Classes="primary" Padding="14,7" Margin="8,0,0,0" Content="Join" Click="JoinByCode_Click"/>
                                                     </Grid>
                                                     <TextBlock Text="{Binding JoinHelpText}" FontSize="11.5" Classes="sub" TextWrapping="Wrap" Margin="0,6,0,0"
@@ -822,6 +824,9 @@
                                                         <TextBox x:Name="NewTeamName" Watermark="Team name, e.g. Marketing" KeyDown="NewTeamName_KeyDown"/>
                                                         <Button Grid.Column="1" Classes="secondary" Padding="14,7" Margin="8,0,0,0" Content="Create" Click="CreateTeam_Click"/>
                                                     </Grid>
+                                                    <ComboBox ItemsSource="{Binding CreateChoices}" SelectedItem="{Binding SelectedDrive, Mode=TwoWay}"
+                                                              IsVisible="{Binding HasDriveChoice}" HorizontalAlignment="Stretch" Margin="0,8,0,0"
+                                                              ToolTip.Tip="Which drive to keep the team folder in"/>
                                                     <TextBlock Text="{Binding CreateWhereText}" FontSize="11.5" Classes="sub" Margin="0,6,0,0"/>
                                                 </StackPanel>
                                                 <StackPanel IsVisible="{Binding IsInTeam}">
@@ -885,6 +890,11 @@
                                                  Watermark="Paste the folder's share link (optional)"
                                                  ToolTip.Tip="When you share the folder, your drive gives you a link. Paste it here and it goes into every invite."
                                                  LostFocus="ShareLinkBox_LostFocus" KeyDown="ShareLinkBox_KeyDown"/>
+                                        <Grid ColumnDefinitions="*,Auto" Margin="0,8,0,0" IsVisible="{Binding CanAddWithDropbox}">
+                                            <TextBox x:Name="DropboxEmail" FontSize="12" Watermark="Their Dropbox email"/>
+                                            <Button Grid.Column="1" Classes="secondary" Padding="12,7" FontSize="12" Margin="8,0,0,0"
+                                                    Content="Add with Dropbox" Click="DropboxAdd_Click"/>
+                                        </Grid>
                                         <Border CornerRadius="10" Background="{DynamicResource AccentSoftBrush}" Padding="10,8" Margin="0,10,0,10"
                                                 IsVisible="{Binding HasInviteCode}">
                                             <StackPanel>
@@ -987,7 +997,7 @@
                                     <TextBlock Text="Join your team" Classes="display" Margin="0,0,0,4"/>
                                     <TextBlock Text="Enter the invite code your manager sent you." Classes="sub" Margin="0,0,0,14"/>
                                     <ItemsControl ItemsSource="{Binding FoundTeams}" ItemTemplate="{StaticResource FoundTeamTemplate}"/>
-                                    <TextBox x:Name="WelcomeCode" Watermark="Invite code, e.g. K7Q2-9XMA" FontSize="15" KeyDown="WelcomeCode_KeyDown"/>
+                                    <TextBox x:Name="WelcomeCode" PastingFromClipboard="Code_Pasting" Watermark="Invite code, e.g. K7Q2-9XMA" FontSize="15" KeyDown="WelcomeCode_KeyDown"/>
                                     <Button Classes="primary" Content="Join team" Margin="0,12,0,0" Padding="18,11" HorizontalAlignment="Stretch" Click="WelcomeJoin_Click"/>
                                     <TextBlock Text="{Binding JoinHelpText}" Classes="sub" FontSize="12" Margin="0,12,0,0"/>
                                     <Button Classes="link" HorizontalAlignment="Left" Margin="-4,8,0,0" Content="Find the team folder myself…" Click="JoinTeam_Click"/>
@@ -1003,6 +1013,9 @@
                                     <TextBlock Text="Name your team" Classes="display" Margin="0,0,0,4"/>
                                     <TextBlock Text="You'll be the manager. You can make others managers later." Classes="sub" Margin="0,0,0,14"/>
                                     <TextBox x:Name="WelcomeTeamName" Watermark="e.g. Marketing" FontSize="15" KeyDown="WelcomeTeamName_KeyDown"/>
+                                    <ComboBox ItemsSource="{Binding CreateChoices}" SelectedItem="{Binding SelectedDrive, Mode=TwoWay}"
+                                              IsVisible="{Binding HasDriveChoice}" HorizontalAlignment="Stretch" Margin="0,10,0,0"
+                                              ToolTip.Tip="Which drive to keep the team folder in"/>
                                     <Button Classes="primary" Content="Create team" Margin="0,12,0,0" Padding="18,11" HorizontalAlignment="Stretch" Click="WelcomeCreate_Click"/>
                                     <TextBlock Text="{Binding CreateWhereText}" Classes="sub" FontSize="12" Margin="0,12,0,0"/>
                                 </StackPanel>

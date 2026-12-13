@@ -11,6 +11,13 @@ using DesktopDisplayBoard.Services;
 namespace Perchy
 {
     /// <summary>Everything the board shows. The window changes the fields, then calls Refresh().</summary>
+    public class DriveChoice
+    {
+        public string Path { get; set; }
+        public string Label { get; set; }
+        public override string ToString() => Label;
+    }
+
     public class BoardState : INotifyPropertyChanged
     {
         public AppSettings Settings;
@@ -21,6 +28,28 @@ namespace Perchy
         public string QuickForId;      // null = me
         public string QuickForName;
         public (string path, string label)? CreateLocation;
+
+        /// <summary>The drives a new team can be kept in; a picker shows when there's more than one.</summary>
+        public List<DriveChoice> CreateChoices { get; private set; } = new List<DriveChoice>();
+        public bool HasDriveChoice => CreateChoices.Count > 1;
+
+        public DriveChoice SelectedDrive
+        {
+            get => CreateChoices.FirstOrDefault(c => c.Path == CreateLocation?.path);
+            set
+            {
+                if (value == null || value.Path == CreateLocation?.path) return;
+                CreateLocation = (value.Path, value.Label);
+                Refresh();
+            }
+        }
+
+        public void SetCreateLocations(IEnumerable<(string path, string label)> places)
+        {
+            CreateChoices = places.Select(p => new DriveChoice { Path = p.path, Label = p.label }).ToList();
+            CreateLocation = CreateChoices.Count > 0 ? (CreateChoices[0].Path, CreateChoices[0].Label) : ((string, string)?)null;
+            Refresh();
+        }
 
         public ObservableCollection<TaskItem> CurrentTasks { get; } = new ObservableCollection<TaskItem>();
         public ObservableCollection<TaskItem> CompletedTasks { get; } = new ObservableCollection<TaskItem>();
@@ -208,12 +237,16 @@ namespace Perchy
         public string JoinHelpText { get; set; } = "";
         public string WaitingHelpText { get; set; } = "";
         public bool IsWaitingForTeam => Team == null && !string.IsNullOrEmpty(Settings?.PendingTeamCode);
+        /// <summary>True when this build has a Dropbox app key.</summary>
+        public bool DropboxReady => DropboxClient.IsConfigured;
+        public bool CanAddWithDropbox => DropboxReady && IsManager && TeamDrive == "Dropbox";
+        public bool HasPendingLink => IsWaitingForTeam && !string.IsNullOrEmpty(Settings?.PendingShareLink);
         public string WaitingText => "Waiting for the team folder for code " + TeamService.FormatCode(Settings?.PendingTeamCode) +
                                      " to arrive on this " + PlatformServices.MachineText + ". Perchy will join by itself as soon as it does.";
         public string ShareLink => TeamInfo?.ShareLink ?? "";
         /// <summary>The drive the team folder lives in (set when the team opens).</summary>
         public string TeamDrive { get; set; } = "";
-        public string ShareStepText => "Share the team folder with them" + (string.IsNullOrEmpty(TeamDrive) ? "" : " in " + TeamDrive.Replace(" (work)", "")) +
+        public string ShareStepText => CanAddWithDropbox ? "Add each person by their Dropbox email below." : "Share the team folder with them" + (string.IsNullOrEmpty(TeamDrive) ? "" : " in " + TeamDrive.Replace(" (work)", "")) +
                                        ": click Show folder, right-click it → Share, and add their emails.";
 
         public void BuildThemeChoices()
